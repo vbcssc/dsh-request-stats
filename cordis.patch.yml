@@ -1,0 +1,11 @@
+# Bundle layer: insert this plugin's rows into the composed profile tree.
+#
+# When the package is listed in a profile's `dsh.profile.bundles`, the assembler
+# reads this layer and inserts the Host row below. The Host half measures every
+# model call and serves the statistics routes, and client-modules follows the
+# `dsh.client` declaration in package.json to ./lib/client.js to serve the
+# browser half.
+- insert:
+    - id: request-stats
+      name: dsh-request-stats
+      config: {}
