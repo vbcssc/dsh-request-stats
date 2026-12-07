@@ -348,6 +348,10 @@ export function stylesheet(): string {
   white-space: nowrap;
 }
 .${css.priceInput} {
+  /* Without border-box the 8px paddings and 1px borders are added on top of the
+     column width, so every field overflowed its grid cell and overlapped the one
+     beside it. */
+  box-sizing: border-box;
   padding: 5px 8px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
   border-radius: var(--dsw-radius-sm, 6px);
