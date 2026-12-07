@@ -49,10 +49,12 @@ export const css = {
   pagerButton: 'dsh-rs-pager-button',
   pagerLabel: 'dsh-rs-pager-label',
   prices: 'dsh-rs-prices',
-  pricesSummary: 'dsh-rs-prices-summary',
-  pricesBody: 'dsh-rs-prices-body',
-  pricesTitle: 'dsh-rs-prices-title',
-  pricesHint: 'dsh-rs-prices-hint',
+  pricingPage: 'dsh-rs-pricing-page',
+  providerGroup: 'dsh-rs-provider-group',
+  providerSummary: 'dsh-rs-provider-summary',
+  providerName: 'dsh-rs-provider-name',
+  providerCount: 'dsh-rs-provider-count',
+  providerBody: 'dsh-rs-provider-body',
   pricesSaved: 'dsh-rs-prices-saved',
   priceRow: 'dsh-rs-price-row',
   priceRoute: 'dsh-rs-price-route',
@@ -272,42 +274,47 @@ export function stylesheet(): string {
   background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
 }
 .${css.button}:disabled, .${css.pagerButton}:disabled { opacity: 0.5; cursor: default; }
-.${css.prices} {
+.${css.pricingPage} {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px 24px;
+  color: var(--dsw-alias-label-primary, inherit);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+}
+/* One provider, one line until opened: a long history reaches a dozen providers
+   whose models would otherwise make the page a wall of inputs. */
+.${css.providerGroup} {
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
   border-radius: var(--dsw-radius-md, 8px);
 }
-/* The disclosure header is one row: a caret, the title, and the one-line
-   explanation. The explanation wraps onto its own line only when it has to,
-   because the collapsed state is the common one and should stay one line tall. */
-.${css.pricesSummary} {
+.${css.providerSummary} {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   padding: 10px 14px;
   cursor: pointer;
   list-style: none;
   user-select: none;
 }
-.${css.pricesSummary}::-webkit-details-marker { display: none; }
-.${css.pricesSummary}::before {
+.${css.providerSummary}::-webkit-details-marker { display: none; }
+.${css.providerSummary}::before {
   content: '▸';
   color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
   font-size: var(--dsh-content-font-size-secondary, 12px);
   transition: transform 0.15s ease;
 }
-.${css.prices}[open] > .${css.pricesSummary}::before { transform: rotate(90deg); }
-.${css.pricesBody} {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 0 14px 14px;
-}
-.${css.pricesTitle} { margin: 0; font-size: var(--dsh-content-font-size, 14px); font-weight: 600; }
-.${css.pricesHint} {
-  margin: 0;
+.${css.providerGroup}[open] > .${css.providerSummary}::before { transform: rotate(90deg); }
+.${css.providerName} { font-weight: 600; }
+.${css.providerCount} {
   color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
   font-size: var(--dsh-content-font-size-secondary, 12px);
-  line-height: 1.5;
+}
+.${css.providerBody} {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
 }
 .${css.pricesSaved} {
   color: var(--dsw-alias-state-business-primary, #3f9c53);

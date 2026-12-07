@@ -11,11 +11,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { priceKey } from '../types.ts'
 import type {
-  RequestPriceRow, RequestPriceTable, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
+  RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
-import { fetchListing, savePrices } from './request.ts'
+import { fetchListing } from './request.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
 import { css } from './styles.ts'
 
@@ -202,74 +201,6 @@ function Totals({ totals, stored, t }: { totals: RequestStatsTotals; stored: num
 }
 
 /**
- * Render the price editor: one row per route the recorder has seen.
- * @param props - routes, the current table, the save callback, and the translate face.
- * @returns the editor block.
- */
-function PriceEditor({
-  routes, prices, busy, notice, onChange, onSave, onClear, t,
-}: {
-  routes: readonly string[]
-  prices: RequestPriceTable
-  busy: boolean
-  notice: 'saved' | 'failed' | undefined
-  onChange: (key: string, field: keyof RequestPriceRow, value: string) => void
-  onSave: () => void
-  onClear: (key: string) => void
-  t: Translate
-}): ReactNode {
-  const fields: readonly (keyof RequestPriceRow)[] = ['input', 'cacheRead', 'cacheWrite', 'output']
-  // Collapsed by default: the table is what the page is for, and an open price
-  // editor pushes it below the fold. `<details>` keeps the disclosure keyboard
-  // accessible without state of its own; the page already has plenty.
-  return (
-    <details className={css.prices}>
-      <summary className={css.pricesSummary}>
-        <span className={css.pricesTitle}>{t('prices.title')}</span>
-        <span className={css.pricesHint}>{t('prices.description')}</span>
-      </summary>
-      <div className={css.pricesBody}>
-        {routes.length === 0
-          ? <p className={css.empty}>{t('prices.empty')}</p>
-          : routes.map(key => (
-            <div key={key} className={css.priceRow}>
-              <span className={css.priceRoute} title={key}>{key}</span>
-              {fields.map(field => (
-                <label key={field} className={css.priceField}>
-                  <span className={css.priceLabel}>{t(`prices.${field}`)}</span>
-                  <input
-                    className={css.priceInput}
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    inputMode="decimal"
-                    value={prices[key]?.[field] ?? ''}
-                    onChange={(event) => { onChange(key, field, event.target.value) }}
-                  />
-                </label>
-              ))}
-              <button
-                type="button"
-                className={css.pagerButton}
-                onClick={() => { onClear(key) }}
-              >
-                {t('prices.remove')}
-              </button>
-            </div>
-          ))}
-        <div className={css.toolbar}>
-          <button type="button" className={css.button} disabled={busy || routes.length === 0} onClick={onSave}>
-            {busy ? t('prices.saving') : t('prices.save')}
-          </button>
-          {notice === 'saved' ? <span className={css.pricesSaved}>{t('prices.saved')}</span> : null}
-          {notice === 'failed' ? <span className={css.error}>{t('prices.failed')}</span> : null}
-        </div>
-      </div>
-    </details>
-  )
-}
-
-/**
  * The request statistics page body.
  * @param props - injected translate face plus the section's `close`.
  * @returns the page.
@@ -280,9 +211,6 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   const [provider, setProvider] = useState('')
   const [model, setModel] = useState('')
-  const [draft, setDraft] = useState<RequestPriceTable>({})
-  const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState<'saved' | 'failed' | undefined>(undefined)
   const sequence = useRef(0)
   // A filter or page-size edit changes which rows a page offset addresses, so
   // the old offset can point past the end. Returning to the first page on the
@@ -305,9 +233,6 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
       })
       if (generation !== sequence.current) return
       setState({ kind: 'ready', listing })
-      // The Host's table is authoritative: a save elsewhere must not leave this
-      // page editing a stale copy.
-      setDraft(listing.prices)
     } catch (error) {
       if (generation !== sequence.current) return
       setState({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
@@ -339,57 +264,8 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     )].sort(),
     [knownRoutes, provider],
   )
-  // Priced routes come from the whole history, not from the current page: a
-  // model whose requests fell on another page would otherwise have no row to
-  // type a price into, and could never be priced at all.
-  const routes = useMemo(() => {
-    const seen = new Set<string>()
-    for (const route of knownRoutes) seen.add(priceKey(route.provider, route.model))
-    for (const key of Object.keys(draft)) seen.add(key)
-    return [...seen].sort()
-  }, [knownRoutes, draft])
-
   const pages = listing === undefined ? 1 : Math.max(1, Math.ceil(listing.stored / pageSize))
   const page = Math.floor(offset / pageSize) + 1
-
-  const changePrice = useCallback((key: string, field: keyof RequestPriceRow, value: string): void => {
-    setNotice(undefined)
-    setDraft((current) => {
-      const next: Record<string, RequestPriceRow> = { ...current }
-      const row: Record<string, number> = { ...(next[key] ?? {}) }
-      const parsed = Number.parseFloat(value)
-      if (value.trim() === '' || !Number.isFinite(parsed)) delete row[field]
-      else row[field] = parsed
-      if (Object.keys(row).length === 0) delete next[key]
-      else next[key] = row
-      return next
-    })
-  }, [])
-
-  const clearPrice = useCallback((key: string): void => {
-    setNotice(undefined)
-    setDraft((current) => {
-      const next: Record<string, RequestPriceRow> = { ...current }
-      delete next[key]
-      return next
-    })
-  }, [])
-
-  const save = useCallback(async (): Promise<void> => {
-    setSaving(true)
-    setNotice(undefined)
-    try {
-      const stored = await savePrices(draft)
-      setDraft(stored)
-      setNotice('saved')
-      // Re-read so every row reprices against what the Host actually stored.
-      await load(offset)
-    } catch {
-      setNotice('failed')
-    } finally {
-      setSaving(false)
-    }
-  }, [draft, load, offset])
 
   return (
     <div className={css.page}>
@@ -413,17 +289,6 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
         ? (
           <>
             <Totals totals={listing.totals} stored={listing.stored} t={t} />
-
-            <PriceEditor
-              routes={routes}
-              prices={draft}
-              busy={saving}
-              notice={notice}
-              onChange={changePrice}
-              onSave={() => { void save() }}
-              onClear={clearPrice}
-              t={t}
-            />
 
             <div className={css.toolbar}>
               <label className={css.filter}>

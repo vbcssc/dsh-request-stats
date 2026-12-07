@@ -124,16 +124,61 @@ function matchesFilter(record: RequestRecord, filter: RequestStatsFilter): boole
 }
 
 /**
- * Collect every route in the stored history with its request count.
+ * Ask the model runtime which provider routes it has configured and which models
+ * each advertises, so pricing can be set before a route is ever used.
+ *
+ * The history alone is not enough: a rate set only after the first request is a
+ * rate set after the money is already spent. A provider whose catalog refuses or
+ * fails still contributes its own route with no models — the provider is real and
+ * its models are unknown, which is a different fact from "no such provider".
+ *
+ * The runtime is optional. Deployments that serve the history without a model
+ * runtime (a static export, a test harness) still list what was actually used.
+ * @param ctx - the context whose `llm` service is read.
+ * @param logger - where a failing catalog is reported.
+ * @returns configured routes carrying request count 0, empty when there is no runtime.
+ */
+export async function configuredRoutes(
+  ctx: Context,
+  logger: Context['logger'],
+): Promise<RequestStatsRoute[]> {
+  const llm = ctx.get('llm')
+  if (llm === undefined) return []
+  const routes: RequestStatsRoute[] = []
+  for (const provider of llm.listProviders()) {
+    let models: readonly string[] = []
+    try {
+      models = (await llm.listModels(provider.id)).map(model => model.id)
+    } catch (error) {
+      // A provider that cannot enumerate models is still priceable by name; an
+      // empty catalog would otherwise be indistinguishable from a failure.
+      logger.warn(`request-stats: cannot list models for "${provider.id}" (${String(error)})`)
+      routes.push({ provider: provider.id, model: '', count: 0 })
+      continue
+    }
+    if (models.length === 0) routes.push({ provider: provider.id, model: '', count: 0 })
+    else for (const model of models) routes.push({ provider: provider.id, model, count: 0 })
+  }
+  return routes
+}
+
+/**
+ * Collect every route the history contains, optionally widened by routes that
+ * are configured but have not been used yet.
  *
  * The filter controls are built from this rather than from the current page, so
  * a route stays selectable even when none of its requests fall on page one.
  * Busiest first: a long history has many one-off routes that would otherwise
- * bury the ones being filtered for.
+ * bury the ones being filtered for. Unused configured routes sort last, because
+ * they carry no count to weigh them.
  * @param records - every stored request.
+ * @param configured - routes the model runtime advertises, used or not.
  * @returns the routes in descending count order.
  */
-function routesOf(records: readonly RequestRecord[]): RequestStatsRoute[] {
+function routesOf(
+  records: readonly RequestRecord[],
+  configured: readonly RequestStatsRoute[] = [],
+): RequestStatsRoute[] {
   const counts = new Map<string, RequestStatsRoute>()
   for (const record of records) {
     const key = `${record.provider}\u0000${record.model}`
@@ -141,8 +186,16 @@ function routesOf(records: readonly RequestRecord[]): RequestStatsRoute[] {
     if (existing === undefined) counts.set(key, { provider: record.provider, model: record.model, count: 1 })
     else counts.set(key, { ...existing, count: existing.count + 1 })
   }
+  // A configured route with no history keeps count 0: it is offered for pricing
+  // but contributes nothing to the totals.
+  for (const route of configured) {
+    const key = `${route.provider}\u0000${route.model}`
+    if (!counts.has(key)) counts.set(key, route)
+  }
   return [...counts.values()].sort((left, right) =>
-    right.count - left.count || left.model.localeCompare(right.model))
+    right.count - left.count
+    || left.provider.localeCompare(right.provider)
+    || left.model.localeCompare(right.model))
 }
 
 /**
@@ -334,8 +387,11 @@ export function apply(ctx: Context, config: Config): void {
         await ready
         // The pricing page lives apart from the listing, so it needs the routes
         // here: without them it would have no way to name a provider to price.
+        // Configured routes are included so a rate can be set before the route
+        // is ever used, which is the only time setting it actually saves money.
+        const configured = await configuredRoutes(connectionCtx, ctx.logger)
         return Response.json(
-          { prices: store.priceTable, routes: routesOf(store.list()) },
+          { prices: store.priceTable, routes: routesOf(store.list(), configured) },
           { headers: { 'cache-control': 'no-store' } },
         )
       }

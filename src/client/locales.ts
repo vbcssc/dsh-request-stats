@@ -19,6 +19,10 @@ export const NS = 'requestStats'
 /** Simplified Chinese dictionary and key-set source of truth. */
 export const zh = {
   'view.label': '用量',
+  'nav.prices': '单价设置',
+  'prices.providerModels': '{count} 个模型',
+  'prices.providerUnknown': '模型未知',
+  'prices.providerUnknownHint': '该供应商已配置，但未公布模型列表，因此无法按模型设置单价。',
   'description': '这台机器上每一次模型请求的用量、费用与延迟。数据由 Host 记录，跨会话与重启保留。',
   'column.model': '模型',
   'column.tokens': 'TOKEN',
@@ -60,7 +64,6 @@ export const zh = {
   'filter.anyModel': '全部模型',
   'filter.pageSize': '每页',
   'filter.pageSizeOption': '{count} 条',
-  'prices.title': '单价设置',
   'prices.description': '按每百万 TOKEN 计价。留空的字段表示该项未定价，对应请求不会被计入总费用。',
   'prices.route': '线路',
   'prices.input': '输入',
@@ -86,6 +89,10 @@ export const zh = {
 /** English dictionary; its key set must match {@link zh}. */
 export const en: Record<RequestStatsKey, string> = {
   'view.label': 'Usage',
+  'nav.prices': 'Unit prices',
+  'prices.providerModels': '{count} model(s)',
+  'prices.providerUnknown': 'models unknown',
+  'prices.providerUnknownHint': 'This provider is configured but advertises no model list, so there is no model to price.',
   'description': 'Usage, cost, and latency of every model request on this machine. The Host records them, so they survive session switches and restarts.',
   'column.model': 'Model',
   'column.tokens': 'TOKEN',
@@ -127,7 +134,6 @@ export const en: Record<RequestStatsKey, string> = {
   'filter.anyModel': 'All models',
   'filter.pageSize': 'Per page',
   'filter.pageSizeOption': '{count} rows',
-  'prices.title': 'Unit prices',
   'prices.description': 'Priced per million tokens. An empty field means that bucket is unpriced, so its requests are never counted into the total cost.',
   'prices.route': 'Route',
   'prices.input': 'Input',
