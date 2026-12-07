@@ -80,7 +80,15 @@ export function stylesheet(): string {
      clips, and a table longer than the viewport would otherwise be unreachable. */
   overflow-y: auto;
   height: 100%;
-  padding: 4px 2px 24px;
+  /* A wide window stretched the controls to the full tab width, which read as
+     sparse rather than roomy: the gap between columns grew while the text stayed
+     the same size. The reading column is capped and centred instead, so extra
+     width becomes margin once the layout is comfortably wide. */
+  padding: 4px 16px 24px;
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
   color: var(--dsw-alias-label-primary, inherit);
   font-size: var(--dsh-content-font-size-secondary, 13px);
 }
