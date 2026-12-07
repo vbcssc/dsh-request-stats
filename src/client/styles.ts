@@ -49,9 +49,10 @@ export const css = {
   pagerButton: 'dsh-rs-pager-button',
   pagerLabel: 'dsh-rs-pager-label',
   prices: 'dsh-rs-prices',
-  pricesHead: 'dsh-rs-prices-head',
+  pricesSummary: 'dsh-rs-prices-summary',
+  pricesBody: 'dsh-rs-prices-body',
   pricesTitle: 'dsh-rs-prices-title',
-  pricesDescription: 'dsh-rs-prices-description',
+  pricesHint: 'dsh-rs-prices-hint',
   pricesSaved: 'dsh-rs-prices-saved',
   priceRow: 'dsh-rs-price-row',
   priceRoute: 'dsh-rs-price-route',
@@ -272,18 +273,40 @@ export function stylesheet(): string {
 }
 .${css.button}:disabled, .${css.pagerButton}:disabled { opacity: 0.5; cursor: default; }
 .${css.prices} {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
   border-radius: var(--dsw-radius-md, 8px);
 }
-.${css.pricesHead} { display: flex; flex-direction: column; gap: 4px; }
+/* The disclosure header is one row: a caret, the title, and the one-line
+   explanation. The explanation wraps onto its own line only when it has to,
+   because the collapsed state is the common one and should stay one line tall. */
+.${css.pricesSummary} {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.${css.pricesSummary}::-webkit-details-marker { display: none; }
+.${css.pricesSummary}::before {
+  content: '▸';
+  color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
+  font-size: var(--dsh-content-font-size-secondary, 12px);
+  transition: transform 0.15s ease;
+}
+.${css.prices}[open] > .${css.pricesSummary}::before { transform: rotate(90deg); }
+.${css.pricesBody} {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 14px 14px;
+}
 .${css.pricesTitle} { margin: 0; font-size: var(--dsh-content-font-size, 14px); font-weight: 600; }
-.${css.pricesDescription} {
+.${css.pricesHint} {
   margin: 0;
   color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
+  font-size: var(--dsh-content-font-size-secondary, 12px);
   line-height: 1.5;
 }
 .${css.pricesSaved} {

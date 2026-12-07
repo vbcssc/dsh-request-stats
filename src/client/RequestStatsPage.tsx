@@ -219,48 +219,53 @@ function PriceEditor({
   t: Translate
 }): ReactNode {
   const fields: readonly (keyof RequestPriceRow)[] = ['input', 'cacheRead', 'cacheWrite', 'output']
+  // Collapsed by default: the table is what the page is for, and an open price
+  // editor pushes it below the fold. `<details>` keeps the disclosure keyboard
+  // accessible without state of its own; the page already has plenty.
   return (
-    <section className={css.prices}>
-      <header className={css.pricesHead}>
-        <h3 className={css.pricesTitle}>{t('prices.title')}</h3>
-        <p className={css.pricesDescription}>{t('prices.description')}</p>
-      </header>
-      {routes.length === 0
-        ? <p className={css.empty}>{t('prices.empty')}</p>
-        : routes.map(key => (
-          <div key={key} className={css.priceRow}>
-            <span className={css.priceRoute} title={key}>{key}</span>
-            {fields.map(field => (
-              <label key={field} className={css.priceField}>
-                <span className={css.priceLabel}>{t(`prices.${field}`)}</span>
-                <input
-                  className={css.priceInput}
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  inputMode="decimal"
-                  value={prices[key]?.[field] ?? ''}
-                  onChange={(event) => { onChange(key, field, event.target.value) }}
-                />
-              </label>
-            ))}
-            <button
-              type="button"
-              className={css.pagerButton}
-              onClick={() => { onClear(key) }}
-            >
-              {t('prices.remove')}
-            </button>
-          </div>
-        ))}
-      <div className={css.toolbar}>
-        <button type="button" className={css.button} disabled={busy || routes.length === 0} onClick={onSave}>
-          {busy ? t('prices.saving') : t('prices.save')}
-        </button>
-        {notice === 'saved' ? <span className={css.pricesSaved}>{t('prices.saved')}</span> : null}
-        {notice === 'failed' ? <span className={css.error}>{t('prices.failed')}</span> : null}
+    <details className={css.prices}>
+      <summary className={css.pricesSummary}>
+        <span className={css.pricesTitle}>{t('prices.title')}</span>
+        <span className={css.pricesHint}>{t('prices.description')}</span>
+      </summary>
+      <div className={css.pricesBody}>
+        {routes.length === 0
+          ? <p className={css.empty}>{t('prices.empty')}</p>
+          : routes.map(key => (
+            <div key={key} className={css.priceRow}>
+              <span className={css.priceRoute} title={key}>{key}</span>
+              {fields.map(field => (
+                <label key={field} className={css.priceField}>
+                  <span className={css.priceLabel}>{t(`prices.${field}`)}</span>
+                  <input
+                    className={css.priceInput}
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    inputMode="decimal"
+                    value={prices[key]?.[field] ?? ''}
+                    onChange={(event) => { onChange(key, field, event.target.value) }}
+                  />
+                </label>
+              ))}
+              <button
+                type="button"
+                className={css.pagerButton}
+                onClick={() => { onClear(key) }}
+              >
+                {t('prices.remove')}
+              </button>
+            </div>
+          ))}
+        <div className={css.toolbar}>
+          <button type="button" className={css.button} disabled={busy || routes.length === 0} onClick={onSave}>
+            {busy ? t('prices.saving') : t('prices.save')}
+          </button>
+          {notice === 'saved' ? <span className={css.pricesSaved}>{t('prices.saved')}</span> : null}
+          {notice === 'failed' ? <span className={css.error}>{t('prices.failed')}</span> : null}
+        </div>
       </div>
-    </section>
+    </details>
   )
 }
 
@@ -334,12 +339,15 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     )].sort(),
     [knownRoutes, provider],
   )
+  // Priced routes come from the whole history, not from the current page: a
+  // model whose requests fell on another page would otherwise have no row to
+  // type a price into, and could never be priced at all.
   const routes = useMemo(() => {
     const seen = new Set<string>()
-    for (const row of listing?.rows ?? []) seen.add(priceKey(row.provider, row.model))
+    for (const route of knownRoutes) seen.add(priceKey(route.provider, route.model))
     for (const key of Object.keys(draft)) seen.add(key)
     return [...seen].sort()
-  }, [listing, draft])
+  }, [knownRoutes, draft])
 
   const pages = listing === undefined ? 1 : Math.max(1, Math.ceil(listing.stored / pageSize))
   const page = Math.floor(offset / pageSize) + 1
@@ -405,6 +413,17 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
         ? (
           <>
             <Totals totals={listing.totals} stored={listing.stored} t={t} />
+
+            <PriceEditor
+              routes={routes}
+              prices={draft}
+              busy={saving}
+              notice={notice}
+              onChange={changePrice}
+              onSave={() => { void save() }}
+              onClear={clearPrice}
+              t={t}
+            />
 
             <div className={css.toolbar}>
               <label className={css.filter}>
@@ -527,17 +546,6 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
                 {t('page.next')}
               </button>
             </div>
-
-            <PriceEditor
-              routes={routes}
-              prices={draft}
-              busy={saving}
-              notice={notice}
-              onChange={changePrice}
-              onSave={() => { void save() }}
-              onClear={clearPrice}
-              t={t}
-            />
           </>
         )
         : null}
