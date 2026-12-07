@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
-  RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
+  RequestCurrency, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
 import { fetchListing } from './request.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
@@ -95,14 +95,14 @@ function TokenRow(
 
 /**
  * Render one row's cost cell.
- * @param props - the row's record, its derived cost, and the translate face.
+ * @param props - the row's record, its derived cost, the currency symbol, and the translate face.
  * @returns the amount, or why no amount exists.
  */
-function CostCell({ row, t }: { row: RequestStatsRow; t: Translate }): ReactNode {
+function CostCell({ row, symbol, t }: { row: RequestStatsRow; symbol: string; t: Translate }): ReactNode {
   const cost = row.cost
   switch (cost.kind) {
     case 'priced':
-      return <span className={css.cost} title={formatCost(cost.amount)}>{formatCost(cost.amount)}</span>
+      return <span className={css.cost} title={formatCost(cost.amount, symbol)}>{formatCost(cost.amount, symbol)}</span>
     case 'incomplete':
       return <span className={css.warn} title={t('prices.description')}>{t('cost.incomplete')}</span>
     case 'no-tokens':
@@ -153,7 +153,7 @@ function LatencyCell({ record, t }: { record: RequestRecord; t: Translate }): Re
  * @param props - totals plus the translate face.
  * @returns the statistic cards.
  */
-function Totals({ totals, stored, t }: { totals: RequestStatsTotals; stored: number; t: Translate }): ReactNode {
+function Totals({ totals, stored, currency, t }: { totals: RequestStatsTotals; stored: number; currency: RequestCurrency; t: Translate }): ReactNode {
   const tokenTotal = totals.tokens.input + totals.tokens.cacheRead + totals.tokens.cacheWrite + totals.tokens.output
   // Every prompt token is either read from the provider cache, written into it,
   // or billed at the full input rate. The rate is the share of that whole the
@@ -195,8 +195,8 @@ function Totals({ totals, stored, t }: { totals: RequestStatsTotals; stored: num
         </span>
       </div>
       <div className={css.stat}>
-        <span className={css.statLabel}>{t('stats.cost')}</span>
-        <span className={css.statValue}>{formatCost(totals.cost)}</span>
+        <span className={css.statLabel}>{t('stats.costCurrency', { currency: currency.code })}</span>
+        <span className={css.statValue}>{formatCost(totals.cost, currency.symbol)}</span>
         <span className={css.statNote}>
           {totals.unpricedRequests === 0
             ? t('stats.stored') + ' ' + formatTokens(stored)
@@ -256,6 +256,9 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   }, [load, offset])
 
   const listing = state.kind === 'ready' ? state.listing : undefined
+  // No currency before the first listing arrives; the header states that rather
+  // than assuming one.
+  const currency = listing?.currency ?? { symbol: '', code: '?' }
   const rows = listing?.rows ?? []
   const knownRoutes = listing?.routes ?? []
   const providers = useMemo(
@@ -295,7 +298,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
       {listing !== undefined
         ? (
           <>
-            <Totals totals={listing.totals} stored={listing.stored} t={t} />
+            <Totals totals={listing.totals} stored={listing.stored} currency={listing.currency} t={t} />
 
             <div className={css.toolbar}>
               <label className={css.filter}>
@@ -361,7 +364,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
                       <tr>
                         <th>{t('column.model')}</th>
                         <th>{t('column.tokens')}</th>
-                        <th>{t('column.cost')}</th>
+                        <th>{t('column.costCurrency', { currency: currency.code })}</th>
                         <th>{t('column.latency')}</th>
                         <th>{t('column.time')}</th>
                       </tr>
@@ -376,7 +379,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
                             </div>
                           </td>
                           <td><TokenCell record={row} t={t} /></td>
-                          <td><CostCell row={row} t={t} /></td>
+                          <td><CostCell row={row} symbol={currency.symbol} t={t} /></td>
                           <td><LatencyCell record={row} t={t} /></td>
                           <td>
                             <div className={css.time}>

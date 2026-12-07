@@ -146,6 +146,23 @@ export interface RequestStatsListing {
   readonly stored: number
   /** Every route present in the stored history, for the filter controls. */
   readonly routes: readonly RequestStatsRoute[]
+  /** Currency the price table is denominated in. */
+  readonly currency: RequestCurrency
+}
+
+/**
+ * The currency a deployment's prices are denominated in.
+ *
+ * The code travels with the amounts rather than being a display preference: `¥`
+ * is both the yuan and the yen sign, so a symbol alone cannot tell a reader which
+ * money a figure is in. The symbol is what precedes an amount; the code is what
+ * the interface states.
+ */
+export interface RequestCurrency {
+  /** Symbol shown before an amount, e.g. `$`. */
+  readonly symbol: string
+  /** Code stated in the interface, e.g. `USD`. */
+  readonly code: string
 }
 
 /** One provider-and-model pair that has appeared in the stored history. */
@@ -178,6 +195,8 @@ export interface RequestStatsQuery extends RequestStatsFilter {
 export interface RequestPriceDocument {
   /** The stored price table. */
   readonly prices: RequestPriceTable
+  /** Currency the table is denominated in. */
+  readonly currency: RequestCurrency
 }
 
 /** Price-table write body. */
@@ -255,4 +274,40 @@ export type MutableTokens = { -readonly [K in keyof RequestTokenCounts]: Request
 /** An all-zero token count, safe to accumulate into. */
 export function emptyTokens(): MutableTokens {
   return { cacheRead: 0, cacheWrite: 0, input: 0, output: 0 }
+}
+
+/**
+ * Symbols whose meaning is conventional enough to print without the code.
+ *
+ * A code missing here is not an error: the amount is prefixed with the code
+ * itself, which is unambiguous where a made-up symbol would not be.
+ */
+const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  CNY: '¥',
+  JPY: '¥',
+  KRW: '₩',
+  INR: '₹',
+  RUB: '₽',
+  BRL: 'R$',
+  AUD: 'A$',
+  CAD: 'C$',
+}
+
+/**
+ * Resolve the currency a deployment configured.
+ *
+ * The code is normalized to upper case and the symbol follows from it, so the
+ * two can never disagree: a config naming one currency cannot print another's
+ * sign. Anything outside three or four letters is not a currency code and falls
+ * back to the default rather than prefixing every amount with junk.
+ * @param code - configured currency code; absent when a caller built its config by hand.
+ * @returns the code to state and the symbol to print.
+ */
+export function resolveCurrency(code: string | undefined): RequestCurrency {
+  const normalized = (code ?? '').trim().toUpperCase()
+  if (!/^[A-Z]{3,4}$/u.test(normalized)) return { symbol: '$', code: 'USD' }
+  return { symbol: CURRENCY_SYMBOLS[normalized] ?? normalized, code: normalized }
 }

@@ -56,6 +56,7 @@ excluded, so an incomplete price can never pass for a small bill.
 | `retentionDays` | `30` | Days a request stays in the history; older ones age out |
 | `flushDelayMs` | `2000` | How long a settled request waits before reaching disk |
 | `maxPageSize` | `500` | Largest page the listing route will answer with |
+| `currency` | `USD` | Currency the prices are denominated in; stated in the column headers so an amount is never read as the wrong money |
 | `path` | `<dsh home>/request-stats/<profile>/requests.json` | Where the document lives; one per profile, so profiles never overwrite each other |
 
 ```yaml

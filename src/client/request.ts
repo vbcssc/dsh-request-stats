@@ -9,7 +9,7 @@ import {
   REQUEST_STATS_LISTING_PATH,
   REQUEST_STATS_PRICE_PATH,
 } from '../types.ts'
-import type { RequestPriceTable, RequestStatsListing, RequestStatsQuery, RequestStatsRoute } from '../types.ts'
+import type { RequestCurrency, RequestPriceTable, RequestStatsListing, RequestStatsQuery, RequestStatsRoute } from '../types.ts'
 
 /** Hard ceiling for one statistics call; a stalled Host must not pile up requests. */
 const FETCH_TIMEOUT_MS = 20_000
@@ -71,14 +71,25 @@ export async function fetchListing(query: RequestStatsQuery = {}): Promise<Reque
  * @returns the stored table and every route the history contains.
  * @throws {Error} carrying the Host's diagnostic when the route refuses.
  */
-export async function fetchPrices(): Promise<{ prices: RequestPriceTable; routes: RequestStatsRoute[] }> {
+export async function fetchPrices(): Promise<{ prices: RequestPriceTable; routes: RequestStatsRoute[]; currency: RequestCurrency }> {
   const response = await fetch(statsUrl(REQUEST_STATS_PRICE_PATH), {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: { accept: 'application/json' },
   })
   if (!response.ok) throw new Error(await failureOf(response))
-  const document = await response.json() as { prices?: RequestPriceTable; routes?: RequestStatsRoute[] }
-  return { prices: document.prices ?? {}, routes: document.routes ?? [] }
+  const document = await response.json() as {
+    prices?: RequestPriceTable
+    routes?: RequestStatsRoute[]
+    currency?: RequestCurrency
+  }
+  return {
+    prices: document.prices ?? {},
+    routes: document.routes ?? [],
+    // A Host older than this page reports no currency. Guessing one would print a
+    // confident `$` over yuan amounts, so the amount goes out with no symbol and
+    // the header states that the currency is unknown.
+    currency: document.currency ?? { symbol: '', code: '?' },
+  }
 }
 
 /**

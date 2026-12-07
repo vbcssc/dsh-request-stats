@@ -29,6 +29,7 @@ import {
   REQUEST_STATS_PRICE_PATH,
   costOf,
   emptyTokens,
+  resolveCurrency,
 } from './types.ts'
 import type {
   RequestPriceRow,
@@ -40,6 +41,7 @@ import type {
   RequestStatsRoute,
   RequestStatsRow,
   RequestStatsTotals,
+  RequestCurrency,
 } from './types.ts'
 
 /** Deployment controls for the recorder. */
@@ -50,6 +52,8 @@ export interface Config {
   flushDelayMs: number
   /** Largest page the listing routes will answer with. */
   maxPageSize: number
+  /** Currency the price table is denominated in; prices are just numbers without it. */
+  currency: string
   /** Override for the store document; the default sits under the dsh home. */
   path?: string
 }
@@ -59,6 +63,7 @@ export const Config: Schema<Config> = Schema.object({
   retentionDays: Schema.number().step(1).min(1).default(30),
   flushDelayMs: Schema.number().step(1).min(0).default(2_000),
   maxPageSize: Schema.number().step(1).min(1).default(500),
+  currency: Schema.string().default('USD'),
   path: Schema.string(),
 })
 
@@ -234,12 +239,14 @@ function routesOf(
  * @param store - the recorder's store.
  * @param query - page size, offset, and the route to narrow to.
  * @param maxPageSize - the deployment's page ceiling.
+ * @param currency - the currency the amounts are denominated in.
  * @returns the page, the totals over what it matches, and the routes on offer.
  */
 export function listingOf(
   store: RequestStatsStore,
   query: RequestStatsQuery,
   maxPageSize: number,
+  currency: RequestCurrency,
 ): RequestStatsListing {
   const everything = store.list()
   const matching = everything.filter(record => matchesFilter(record, query))
@@ -255,6 +262,7 @@ export function listingOf(
     prices,
     stored: matching.length,
     routes: routesOf(everything),
+    currency,
   }
 }
 
@@ -362,6 +370,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   // Routes must not answer from an unopened store, so loading is part of the
   // plugin's own readiness rather than a background race.
+  const currency = resolveCurrency(resolved.currency)
   const ready = store.open(ctx.logger)
   ctx.effect(() => () => store.close().catch((error: unknown) => {
     ctx.logger.warn(`request-stats: final flush failed (${String(error)})`)
@@ -405,7 +414,7 @@ export function apply(ctx: Context, config: Config): void {
         ...provider === null || provider === '' ? {} : { provider },
         ...model === null || model === '' ? {} : { model },
       }
-      return Response.json(listingOf(store, query, resolved.maxPageSize), {
+      return Response.json(listingOf(store, query, resolved.maxPageSize, currency), {
         headers: { 'cache-control': 'no-store' },
       })
     })
@@ -418,7 +427,7 @@ export function apply(ctx: Context, config: Config): void {
         // is ever used, which is the only time setting it actually saves money.
         const configured = await configuredRoutes(connectionCtx, ctx.logger)
         return Response.json(
-          { prices: store.priceTable, routes: routesOf(store.list(), configured) },
+          { prices: store.priceTable, routes: routesOf(store.list(), configured), currency },
           { headers: { 'cache-control': 'no-store' } },
         )
       }
@@ -440,7 +449,7 @@ export function apply(ctx: Context, config: Config): void {
       }
       await ready
       await store.setPrices(prices)
-      return Response.json({ prices: store.priceTable }, { headers: { 'cache-control': 'no-store' } })
+      return Response.json({ prices: store.priceTable, currency }, { headers: { 'cache-control': 'no-store' } })
     })
   })
 }

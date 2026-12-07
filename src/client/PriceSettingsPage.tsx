@@ -14,7 +14,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { fetchPrices, savePrices } from './request.ts'
 import { css } from './styles.ts'
 import { priceKey } from '../types.ts'
-import type { RequestPriceRow, RequestPriceTable, RequestStatsRoute } from '../types.ts'
+import type { RequestCurrency, RequestPriceRow, RequestPriceTable, RequestStatsRoute } from '../types.ts'
 
 /**
  * Every price dimension, in the order the table shows them: the two per-token
@@ -26,7 +26,7 @@ const FIELDS: readonly (keyof RequestPriceRow)[] = ['input', 'output', 'cacheRea
 type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'ready'; readonly routes: readonly RequestStatsRoute[] }
+  | { readonly kind: 'ready'; readonly routes: readonly RequestStatsRoute[]; readonly currency: RequestCurrency }
 
 /** One provider's worth of routes, with the models it served. */
 interface ProviderGroup {
@@ -90,7 +90,7 @@ export function PriceSettingsPage({ t }: PropsLocale<'requestStats'>): ReactNode
     try {
       const document = await fetchPrices()
       if (generation !== sequence.current) return
-      setState({ kind: 'ready', routes: document.routes })
+      setState({ kind: 'ready', routes: document.routes, currency: document.currency })
       // The Host's table is authoritative: a save elsewhere must not leave this
       // page editing a stale copy.
       setDraft(document.prices)
@@ -148,7 +148,9 @@ export function PriceSettingsPage({ t }: PropsLocale<'requestStats'>): ReactNode
   return (
     <div className={css.pricingPage}>
       <header className={css.head}>
-        <p className={css.description}>{t('prices.description')}</p>
+        <p className={css.description}>
+          {t('prices.description', { currency: state.kind === 'ready' ? state.currency.code : '?' })}
+        </p>
       </header>
 
       {state.kind === 'loading' ? <p className={css.empty}>{t('loading')}</p> : null}

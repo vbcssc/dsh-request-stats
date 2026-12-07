@@ -46,6 +46,7 @@ TOKEN 计价。
 | `retentionDays` | `30` | 请求在历史中保留的天数，更早的会被清理 |
 | `flushDelayMs` | `2000` | 请求落盘前的等待时长 |
 | `maxPageSize` | `500` | 列表路由单页上限 |
+| `currency` | `USD` | 单价的计价币种；会写在列头里，避免金额被当成另一种货币 |
 | `path` | `<dsh home>/request-stats/<profile>/requests.json` | 文档位置；每个 profile 一份，互不覆盖 |
 
 ```yaml

@@ -98,17 +98,18 @@ export function formatThroughput(tps: number): string {
 /**
  * Format a billed amount.
  *
- * Six decimals keep one cheap cached request from rounding to `$0.00` and
- * reading as free, which is what the provider itself displays.
+ * Six decimals keep one cheap cached request from rounding to zero and reading as
+ * free, which is what the provider itself displays.
  * @param amount - amount in the deployment's currency.
+ * @param symbol - what precedes the digits, e.g. `$`.
  * @returns the display text, such as `$0.020594`.
  */
-export function formatCost(amount: number): string {
+export function formatCost(amount: number, symbol: string): string {
   if (!Number.isFinite(amount)) return '—'
-  if (amount === 0) return '$0'
-  if (amount < 0.01) return `$${amount.toFixed(6)}`
-  if (amount < 1) return `$${amount.toFixed(4)}`
-  return `$${amount.toFixed(2)}`
+  if (amount === 0) return `${symbol}0`
+  if (amount < 0.01) return `${symbol}${amount.toFixed(6)}`
+  if (amount < 1) return `${symbol}${amount.toFixed(4)}`
+  return `${symbol}${amount.toFixed(2)}`
 }
 
 /**

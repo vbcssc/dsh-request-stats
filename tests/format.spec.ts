@@ -74,19 +74,23 @@ describe('formatThroughput', () => {
 
 describe('formatCost', () => {
   it('keeps six decimals so a cheap request is not shown as free', () => {
-    expect(formatCost(0.000184)).toBe('$0.000184')
+    expect(formatCost(0.000184, '$')).toBe('$0.000184')
   })
 
   it('shows four decimals below one unit', () => {
-    expect(formatCost(0.0125)).toBe('$0.0125')
+    expect(formatCost(0.0125, '$')).toBe('$0.0125')
   })
 
   it('shows two decimals above one unit', () => {
-    expect(formatCost(9.76)).toBe('$9.76')
+    expect(formatCost(9.76, '$')).toBe('$9.76')
   })
 
   it('renders an exact zero without decimals', () => {
-    expect(formatCost(0)).toBe('$0')
+    expect(formatCost(0, '$')).toBe('$0')
+  })
+
+  it('prints the symbol it is given rather than a fixed sign', () => {
+    expect(formatCost(0.0125, '¥')).toBe('¥0.0125')
   })
 })
 
