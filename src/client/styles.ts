@@ -57,6 +57,7 @@ export const css = {
   providerBody: 'dsh-rs-provider-body',
   pricesSaved: 'dsh-rs-prices-saved',
   priceRow: 'dsh-rs-price-row',
+  priceFields: 'dsh-rs-price-fields',
   priceRoute: 'dsh-rs-price-route',
   priceField: 'dsh-rs-price-field',
   priceLabel: 'dsh-rs-price-label',
@@ -321,24 +322,30 @@ export function stylesheet(): string {
   font-size: var(--dsh-content-font-size-secondary, 12px);
 }
 .${css.priceRow} {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.12));
+}
+.${css.priceRow}:first-child { border-top: none; padding-top: 0; }
+/* The model id gets a line of its own: sharing a row with five controls left it
+   ellipsized to a stub, and the settings panel is too narrow for both. */
+.${css.priceFields} {
   display: grid;
-  /* One route, four price fields, and its Clear control: the grid must declare
-     all six or the button drops to a row of its own. */
-  grid-template-columns: minmax(150px, 1.2fr) repeat(4, minmax(80px, 1fr)) auto;
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px;
   align-items: end;
 }
 .${css.priceRoute} {
-  align-self: center;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .${css.priceField} { display: flex; flex-direction: column; gap: 4px; }
 .${css.priceLabel} {
   color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
   font-size: var(--dsh-content-font-size-secondary, 12px);
+  white-space: nowrap;
 }
 .${css.priceInput} {
   padding: 5px 8px;
@@ -349,14 +356,24 @@ export function stylesheet(): string {
   font: inherit;
   font-variant-numeric: tabular-nums;
   width: 100%;
+  /* A number input carries a default intrinsic width near 20 characters and will
+     not shrink below it, which overflowed the panel. These values are a handful
+     of digits, so the field can be as narrow as its column allows. */
+  min-width: 0;
+}
+.${css.priceInput}::-webkit-inner-spin-button,
+.${css.priceInput}::-webkit-outer-spin-button {
+  /* The spinner costs horizontal room a narrow column does not have, and the
+     field is typed into rather than stepped. */
+  -webkit-appearance: none;
+  margin: 0;
 }
 .${css.priceInput}:focus {
   outline: none;
   border-color: var(--dsw-alias-brand-primary, #4c8bf5);
 }
 @media (max-width: 720px) {
-  .${css.priceRow} { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .${css.priceRoute} { grid-column: 1 / -1; }
+  .${css.priceFields} { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 `
 }

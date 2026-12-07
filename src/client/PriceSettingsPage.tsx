@@ -16,8 +16,11 @@ import { css } from './styles.ts'
 import { priceKey } from '../types.ts'
 import type { RequestPriceRow, RequestPriceTable, RequestStatsRoute } from '../types.ts'
 
-/** Every price dimension, in the order the table shows them. */
-const FIELDS: readonly (keyof RequestPriceRow)[] = ['input', 'cacheRead', 'cacheWrite', 'output']
+/**
+ * Every price dimension, in the order the table shows them: the two per-token
+ * rates a reader thinks in first, then the cache dimensions that discount them.
+ */
+const FIELDS: readonly (keyof RequestPriceRow)[] = ['input', 'output', 'cacheRead', 'cacheWrite']
 
 /** What the page knows while it loads. */
 type LoadState =
@@ -175,27 +178,29 @@ export function PriceSettingsPage({ t }: PropsLocale<'requestStats'>): ReactNode
                       return (
                         <div key={key} className={css.priceRow}>
                           <span className={css.priceRoute} title={key}>{model}</span>
-                          {FIELDS.map(field => (
-                            <label key={field} className={css.priceField}>
-                              <span className={css.priceLabel}>{t(`prices.${field}`)}</span>
-                              <input
-                                className={css.priceInput}
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                inputMode="decimal"
-                                value={draft[key]?.[field] ?? ''}
-                                onChange={(event) => { change(key, field, event.target.value) }}
-                              />
-                            </label>
-                          ))}
-                          <button
-                            type="button"
-                            className={css.pagerButton}
-                            onClick={() => { clear(key) }}
-                          >
-                            {t('prices.remove')}
-                          </button>
+                          <div className={css.priceFields}>
+                            {FIELDS.map(field => (
+                              <label key={field} className={css.priceField}>
+                                <span className={css.priceLabel}>{t(`prices.${field}`)}</span>
+                                <input
+                                  className={css.priceInput}
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  inputMode="decimal"
+                                  value={draft[key]?.[field] ?? ''}
+                                  onChange={(event) => { change(key, field, event.target.value) }}
+                                />
+                              </label>
+                            ))}
+                            <button
+                              type="button"
+                              className={css.pagerButton}
+                              onClick={() => { clear(key) }}
+                            >
+                              {t('prices.remove')}
+                            </button>
+                          </div>
                         </div>
                       )
                     })}
