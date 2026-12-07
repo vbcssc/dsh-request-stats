@@ -43,7 +43,7 @@ TOKEN 计价。
 
 | 字段 | 默认值 | 含义 |
 |---|---|---|
-| `retain` | `5000` | 保留的最新请求条数，满了丢最旧的 |
+| `retentionDays` | `30` | 请求在历史中保留的天数，更早的会被清理 |
 | `flushDelayMs` | `2000` | 请求落盘前的等待时长 |
 | `maxPageSize` | `500` | 列表路由单页上限 |
 | `path` | `<dsh home>/request-stats/requests.json` | 文档位置 |
@@ -52,7 +52,7 @@ TOKEN 计价。
 - id: request-stats
   name: dsh-request-stats
   config:
-    retain: 20000
+    retentionDays: 90
 ```
 
 记录与价目表在同一个 JSON 文档里，原子写入（先写同级临时文件再 rename），所以写入

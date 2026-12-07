@@ -42,8 +42,8 @@ import type {
 
 /** Deployment controls for the recorder. */
 export interface Config {
-  /** Newest requests kept; older ones are dropped once the ring is full. */
-  retain: number
+  /** Age at which a request ages out of the history, in days. */
+  retentionDays: number
   /** Delay before a settled request reaches disk, in milliseconds. */
   flushDelayMs: number
   /** Largest page the listing routes will answer with. */
@@ -54,7 +54,7 @@ export interface Config {
 
 /** Loader schema for {@link Config}; every field carries its deployment default. */
 export const Config: Schema<Config> = Schema.object({
-  retain: Schema.number().step(1).min(100).default(5_000),
+  retentionDays: Schema.number().step(1).min(1).default(30),
   flushDelayMs: Schema.number().step(1).min(0).default(2_000),
   maxPageSize: Schema.number().step(1).min(1).default(500),
   path: Schema.string(),
@@ -330,7 +330,7 @@ export function apply(ctx: Context, config: Config): void {
   const resolved = config as Required<Omit<Config, 'path'> & Pick<Config, 'path'>>
   const store = new RequestStatsStore({
     path: resolved.path ?? join(dshHome(), 'request-stats', 'requests.json'),
-    retain: resolved.retain,
+    retentionDays: resolved.retentionDays,
     flushDelayMs: resolved.flushDelayMs,
   })
   // Routes must not answer from an unopened store, so loading is part of the

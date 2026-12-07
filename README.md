@@ -53,7 +53,7 @@ excluded, so an incomplete price can never pass for a small bill.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `retain` | `5000` | Newest requests kept; the oldest are dropped once the ring is full |
+| `retentionDays` | `30` | Days a request stays in the history; older ones age out |
 | `flushDelayMs` | `2000` | How long a settled request waits before reaching disk |
 | `maxPageSize` | `500` | Largest page the listing route will answer with |
 | `path` | `<dsh home>/request-stats/requests.json` | Where the document lives |
@@ -62,7 +62,7 @@ excluded, so an incomplete price can never pass for a small bill.
 - id: request-stats
   name: dsh-request-stats
   config:
-    retain: 20000
+    retentionDays: 90
 ```
 
 Records and prices live in one JSON document written atomically (a sibling file,

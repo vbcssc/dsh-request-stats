@@ -45,31 +45,31 @@ async function temporaryPath(): Promise<string> {
 
 /**
  * Open one store against a fresh temporary document.
- * @param retain - how many records the ring keeps.
+ * @param retentionDays - how long a record stays in the history.
  * @param note - receiver for the store's own warnings.
  * @returns the store and its document path.
  */
 async function openFresh(
-  retain = 10,
+  retentionDays = 30,
   note: { warn: (message: string) => void } = logger(),
 ): Promise<Fixture> {
   const path = await temporaryPath()
-  return { store: await openAt(path, retain, note), path }
+  return { store: await openAt(path, retentionDays, note), path }
 }
 
 /**
  * Open a store over an existing document.
  * @param path - the document path.
- * @param retain - how many records the ring keeps.
+ * @param retentionDays - how long a record stays in the history.
  * @param note - receiver for the store's own warnings.
  * @returns the opened store.
  */
 async function openAt(
   path: string,
-  retain = 10,
+  retentionDays = 30,
   note: { warn: (message: string) => void } = logger(),
 ): Promise<RequestStatsStore> {
-  const store = new RequestStatsStore({ path, retain, flushDelayMs: 0 })
+  const store = new RequestStatsStore({ path, retentionDays, flushDelayMs: 0 })
   opened.push(store)
   await store.open(note)
   return store
@@ -82,7 +82,9 @@ async function openAt(
  */
 function record(index: number): Omit<RequestRecord, 'id'> {
   return {
-    time: 1_700_000_000_000 + index,
+    // Recent enough to sit inside the default window: a fixed 2023 timestamp
+    // would age out on open and make every listing assertion vacuous.
+    time: Date.now() - (1_000 - index) * 1_000,
     provider: 'deepseek',
     model: 'deepseek-v4.1-flash',
     totalMs: 10 + index,
@@ -106,14 +108,21 @@ describe('RequestStatsStore', () => {
     expect(store.list().map(entry => entry.tokens?.input)).toEqual([2, 1])
   })
 
-  it('assigns identities that survive the ring dropping the oldest entries', async () => {
-    const { store } = await openFresh(2)
+  it('prunes against the wall clock, so a late record cannot evict newer ones', async () => {
+    const { store } = await openFresh()
     store.append(record(1))
     store.append(record(2))
-    const third = store.append(record(3))
-    expect(third).toBe('req-3')
+    // A record that settled late carries an older timestamp than the history it
+    // joins. Pruning from its clock would drop everything newer than it.
+    store.append({ ...record(3), time: Date.now() - 400 * 86_400_000 })
     expect(store.stored).toBe(2)
-    expect(store.list().map(entry => entry.id)).toEqual(['req-3', 'req-2'])
+    expect(store.list().map(entry => entry.tokens?.input)).toEqual([2, 1])
+  })
+
+  it('assigns identities that do not repeat after records age out', async () => {
+    const { store } = await openFresh()
+    expect(store.append(record(1))).toBe('req-1')
+    expect(store.append(record(2))).toBe('req-2')
   })
 
   it('round-trips records and prices through the document', async () => {

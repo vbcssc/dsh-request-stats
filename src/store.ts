@@ -2,8 +2,11 @@
  * The durable side of the recorder: an append-only ring of records, its price
  * table, and the JSON document both live in.
  *
- * The store keeps the newest `retain` requests and drops the oldest, so an
- * unbounded history cannot grow a file the page would never be able to read.
+ * The store keeps the requests that fall inside a retention window and drops the
+ * rest, so an unbounded history cannot grow a file the page would never be able
+ * to read. The window is measured in time, not in record count: a count cap
+ * shortens the window precisely when traffic rises, which is when the history
+ * matters most.
  * Writes are debounced and atomic (write a sibling, then rename), because the
  * record stream commits on every settled request and a torn file would cost the
  * whole history rather than its newest entry.
@@ -29,10 +32,16 @@ interface StoredDocument {
   readonly prices: RequestPriceTable
 }
 
-/** How long records stay in the ring, in epochs, when nothing prunes it otherwise. */
+/** How long records stay before they age out of the history. */
 export interface StoreOptions {
-  /** Newest records kept; the oldest are dropped once the ring is full. */
-  readonly retain: number
+  /**
+   * Age at which a record is dropped, in days.
+   *
+   * Age rather than count: a count cap silently shortens the window when traffic
+   * rises, which is exactly when the history is worth reading. A day cap keeps the
+   * promise "the last N days" independent of how busy those days were.
+   */
+  readonly retentionDays: number
   /** Delay before a settled record reaches disk, in milliseconds. */
   readonly flushDelayMs: number
 }
@@ -41,6 +50,30 @@ export interface StoreOptions {
 export type StoreConfig = StoreOptions & {
   /** Absolute path of the JSON document. */
   readonly path: string
+}
+
+/** Milliseconds in one day. */
+const DAY_MS = 86_400_000
+
+/**
+ * Drop records older than the retention window.
+ *
+ * The cut-off is relative to the newest record rather than to the wall clock when
+ * appending: replaying an old document must not delete history that was written
+ * under a correct clock, and a clock that jumps backwards must not erase a valid
+ * window. A future-dated record is kept, because its age is not a fact.
+ * @param records - records in append order.
+ * @param retentionDays - window width in days.
+ * @param reference - the instant the window ends, in epoch milliseconds.
+ * @returns the records inside the window, in the same order.
+ */
+export function withinRetention(
+  records: readonly RequestRecord[],
+  retentionDays: number,
+  reference: number,
+): RequestRecord[] {
+  const cutoff = reference - retentionDays * DAY_MS
+  return records.filter(record => record.time >= cutoff)
 }
 
 /**
@@ -131,7 +164,7 @@ export class RequestStatsStore {
       return
     }
     const document = readDocument(parsed)
-    this.records = document.records.slice(-this.config.retain)
+    this.records = withinRetention(document.records, this.config.retentionDays, Date.now())
     this.prices = document.prices
     this.nextId = document.nextId
   }
@@ -155,9 +188,10 @@ export class RequestStatsStore {
     const id = `req-${this.nextId}`
     this.nextId += 1
     this.records.push({ ...record, id })
-    if (this.records.length > this.config.retain) {
-      this.records = this.records.slice(-this.config.retain)
-    }
+    // Prune against the wall clock, not against the record just appended: a
+    // record arriving out of order (a late settlement, a backfill) would
+    // otherwise shift the window back and delete newer history.
+    this.records = withinRetention(this.records, this.config.retentionDays, Date.now())
     this.schedule()
     this.notify()
     return id
@@ -171,7 +205,7 @@ export class RequestStatsStore {
     return [...this.records].reverse()
   }
 
-  /** How many records the store retains. */
+  /** How many records the store currently holds. */
   get stored(): number {
     return this.records.length
   }
