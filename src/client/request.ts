@@ -9,7 +9,7 @@ import {
   REQUEST_STATS_LISTING_PATH,
   REQUEST_STATS_PRICE_PATH,
 } from '../types.ts'
-import type { RequestPriceTable, RequestStatsListing, RequestStatsQuery } from '../types.ts'
+import type { RequestPriceTable, RequestStatsListing, RequestStatsQuery, RequestStatsRoute } from '../types.ts'
 
 /** Hard ceiling for one statistics call; a stalled Host must not pile up requests. */
 const FETCH_TIMEOUT_MS = 20_000
@@ -61,6 +61,24 @@ export async function fetchListing(query: RequestStatsQuery = {}): Promise<Reque
   })
   if (!response.ok) throw new Error(await failureOf(response))
   return await response.json() as RequestStatsListing
+}
+
+/**
+ * Read the price table together with the routes it can price.
+ *
+ * The pricing page stands apart from the listing, so the routes ride along here
+ * rather than arriving with a page of requests.
+ * @returns the stored table and every route the history contains.
+ * @throws {Error} carrying the Host's diagnostic when the route refuses.
+ */
+export async function fetchPrices(): Promise<{ prices: RequestPriceTable; routes: RequestStatsRoute[] }> {
+  const response = await fetch(statsUrl(REQUEST_STATS_PRICE_PATH), {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    headers: { accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error(await failureOf(response))
+  const document = await response.json() as { prices?: RequestPriceTable; routes?: RequestStatsRoute[] }
+  return { prices: document.prices ?? {}, routes: document.routes ?? [] }
 }
 
 /**

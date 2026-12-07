@@ -332,7 +332,12 @@ export function apply(ctx: Context, config: Config): void {
     register(REQUEST_STATS_PRICE_PATH, ['GET', 'POST'], async (request) => {
       if (request.method === 'GET') {
         await ready
-        return Response.json({ prices: store.priceTable }, { headers: { 'cache-control': 'no-store' } })
+        // The pricing page lives apart from the listing, so it needs the routes
+        // here: without them it would have no way to name a provider to price.
+        return Response.json(
+          { prices: store.priceTable, routes: routesOf(store.list()) },
+          { headers: { 'cache-control': 'no-store' } },
+        )
       }
       if (!sameOrigin(request)) {
         return Response.json({ ok: false, error: 'cross-origin price writes are refused' }, { status: 403 })
