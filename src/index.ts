@@ -16,6 +16,8 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import Schema from '@deepseek-ai/schemastery'
 import type { Context } from '@deepseek-ai/cordis'
+// Type-only: declares ctx.profileContext (the launcher-provided profile).
+import type {} from '@deepseek-ai/dsh-app-boot'
 // Type-only: pulls the ctx.connection service declaration from its Host half.
 import type { ConnectionFetchMethod } from '@deepseek-ai/dsh-client-connection'
 import { measureRequest, startRequest } from './recorder.ts'
@@ -73,6 +75,31 @@ function dshHome(): string {
     return isAbsolute(trimmed) ? trimmed : join(process.cwd(), trimmed)
   }
   return join(homedir(), '.dsh')
+}
+
+/**
+ * Resolve the store document path, one document per profile.
+ *
+ * Profiles share a dsh home but run as separate applications, often at the same
+ * time: the desktop build and a web server both hold the recorder, and two
+ * processes writing one file means whichever flushes last silently discards the
+ * other's requests. Separating by profile gives each its own document, so neither
+ * can lose the other's history.
+ *
+ * A profile launched outside `dsh` has no `profileContext`; its requests go to an
+ * `unprofiled` directory rather than to the shared root, which keeps this from
+ * ever reintroducing the single-file collision.
+ * @param ctx - the context whose profile, if any, names the directory.
+ * @returns the absolute document path.
+ */
+export function storePath(ctx: Context): string {
+  const profile = ctx.get('profileContext')
+  const name = profile === undefined ? 'unprofiled' : profile.name
+  // The name comes from a launcher-chosen directory, but it still reaches a path.
+  // Dots are excluded along with separators: keeping them lets ".._.._etc" 
+  // through, which resolves above the store directory even without a slash.
+  const safe = name.replace(/[^A-Za-z0-9_-]/gu, '_')
+  return join(dshHome(), 'request-stats', safe === '' ? 'unprofiled' : safe, 'requests.json')
 }
 
 /**
@@ -329,7 +356,7 @@ function sameOrigin(request: Request): boolean {
 export function apply(ctx: Context, config: Config): void {
   const resolved = config as Required<Omit<Config, 'path'> & Pick<Config, 'path'>>
   const store = new RequestStatsStore({
-    path: resolved.path ?? join(dshHome(), 'request-stats', 'requests.json'),
+    path: resolved.path ?? storePath(ctx),
     retentionDays: resolved.retentionDays,
     flushDelayMs: resolved.flushDelayMs,
   })

@@ -56,7 +56,7 @@ excluded, so an incomplete price can never pass for a small bill.
 | `retentionDays` | `30` | Days a request stays in the history; older ones age out |
 | `flushDelayMs` | `2000` | How long a settled request waits before reaching disk |
 | `maxPageSize` | `500` | Largest page the listing route will answer with |
-| `path` | `<dsh home>/request-stats/requests.json` | Where the document lives |
+| `path` | `<dsh home>/request-stats/<profile>/requests.json` | Where the document lives; one per profile, so profiles never overwrite each other |
 
 ```yaml
 - id: request-stats

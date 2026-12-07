@@ -46,7 +46,7 @@ TOKEN 计价。
 | `retentionDays` | `30` | 请求在历史中保留的天数，更早的会被清理 |
 | `flushDelayMs` | `2000` | 请求落盘前的等待时长 |
 | `maxPageSize` | `500` | 列表路由单页上限 |
-| `path` | `<dsh home>/request-stats/requests.json` | 文档位置 |
+| `path` | `<dsh home>/request-stats/<profile>/requests.json` | 文档位置；每个 profile 一份，互不覆盖 |
 
 ```yaml
 - id: request-stats
