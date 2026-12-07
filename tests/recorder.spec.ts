@@ -144,6 +144,36 @@ describe('completeRequest', () => {
     expect(record.totalMs).toBe(5_137)
   })
 
+  it('measures end-to-end throughput over dispatch to settlement', () => {
+    const record = completeRequest(
+      pending({ firstTokenAt: 2_000, usage: { inputTokens: 10, outputTokens: 1_000 } }),
+      3_000,
+      STOP,
+    )
+    // The same 1000 tokens over the two seconds from dispatch (1000) to settlement.
+    expect(record.endToEndTps).toBeCloseTo(500)
+    // Waiting for the first token can only widen the window, so this rate is
+    // never the larger of the two.
+    expect(record.endToEndTps!).toBeLessThan(record.outputTps!)
+  })
+
+  it('reports no end-to-end throughput without output tokens', () => {
+    const record = completeRequest(pending({ usage: { inputTokens: 10, outputTokens: 0 } }), 3_000, STOP)
+    expect(record).not.toHaveProperty('endToEndTps')
+  })
+
+  it('still reports end-to-end throughput when the decode window was too short', () => {
+    // A one-millisecond decode window says nothing about the model, but the whole
+    // call lasted over five seconds, which is a window a rate can describe.
+    const record = completeRequest(
+      pending({ firstTokenAt: 6_136, usage: { inputTokens: 12, outputTokens: 4 } }),
+      6_137,
+      STOP,
+    )
+    expect(record).not.toHaveProperty('outputTps')
+    expect(record.endToEndTps).toBeCloseTo((4 / 5_137) * 1_000)
+  })
+
   it('carries the provider failure code of a failed call', () => {
     const record = completeRequest(pending(), 2_000, {
       type: 'finish',

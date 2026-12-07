@@ -137,6 +137,13 @@ function LatencyCell({ record, t }: { record: RequestRecord; t: Translate }): Re
         <span className={css.muted}>{t('latency.tps')}</span>
         <span className={css.latencyNote}>{record.outputTps === undefined ? '—' : formatThroughput(record.outputTps)}</span>
       </div>
+      <div className={css.latencyLine}>
+        <span className={css.latencyMark} aria-hidden="true">Σ</span>
+        <span className={css.muted}>{t('latency.endToEndTps')}</span>
+        <span className={css.latencyNote}>
+          {record.endToEndTps === undefined ? '—' : formatThroughput(record.endToEndTps)}
+        </span>
+      </div>
     </div>
   )
 }

@@ -154,6 +154,12 @@ export function completeRequest(
   const outputTps = decodeMs === undefined || decodeMs < MIN_DECODE_MS || outputTokens === undefined || outputTokens <= 0
     ? undefined
     : (outputTokens / decodeMs) * 1_000
+  // The same tokens over dispatch to settlement. A request that produced no token
+  // still has a rate against the total window, so it reports undefined here too:
+  // zero output over any window is not a rate.
+  const endToEndTps = totalMs < MIN_DECODE_MS || outputTokens === undefined || outputTokens <= 0
+    ? undefined
+    : (outputTokens / totalMs) * 1_000
   return {
     time: pending.startedAt,
     provider: pending.provider,
@@ -164,6 +170,7 @@ export function completeRequest(
     ...firstTokenMs === undefined ? {} : { firstTokenMs },
     totalMs,
     ...outputTps === undefined ? {} : { outputTps },
+    ...endToEndTps === undefined ? {} : { endToEndTps },
     ...settleOutcome(finish),
   }
 }

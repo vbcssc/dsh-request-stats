@@ -52,8 +52,20 @@ export interface RequestRecord {
    * Completion tokens per second over the decode window, i.e. first token to
    * settlement. `undefined` when no first token or no output tokens exist, so
    * a short stream cannot report a meaningless rate.
+   *
+   * This is the model's own output rate: it answers "how fast does this model
+   * write", which stays comparable across requests regardless of prompt length.
    */
   readonly outputTps?: number
+  /**
+   * Completion tokens per second over the whole request, dispatch to settlement.
+   *
+   * The same tokens divided by a wider window, so it is never larger than
+   * {@link outputTps}. It answers "how long did this request take per token",
+   * which includes queueing and time to first token — the rate the reader
+   * actually experienced, and the one a slow prompt drags down.
+   */
+  readonly endToEndTps?: number
   /**
    * Settlement outcome. `ok` streams completed; `error` reports a provider or
    * transport failure; `aborted` reports a cancellation.
