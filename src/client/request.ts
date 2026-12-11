@@ -54,6 +54,7 @@ export async function fetchListing(query: RequestStatsQuery = {}): Promise<Reque
   if (query.offset !== undefined) parameters.set('offset', String(query.offset))
   if (query.provider !== undefined) parameters.set('provider', query.provider)
   if (query.model !== undefined) parameters.set('model', query.model)
+  if (query.since !== undefined) parameters.set('since', String(query.since))
   const suffix = parameters.size === 0 ? '' : `?${parameters.toString()}`
   const response = await fetch(statsUrl(REQUEST_STATS_LISTING_PATH) + suffix, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),

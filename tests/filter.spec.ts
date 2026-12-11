@@ -95,4 +95,25 @@ describe('listingOf filtering', () => {
     expect(listing.routes[0]).toEqual({ provider: 'commandcode', model: 'deepseek-v4.1-flash', count: 2 })
     expect(listing.routes).toHaveLength(3)
   })
+  it('keeps only requests dispatched at or after the given instant', () => {
+    const listing = listingOf(storeOf(history), { since: 3 }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['a', 'b'])
+    expect(listing.stored).toBe(2)
+  })
+
+  it('counts the totals over the time range, not the whole history', () => {
+    const listing = listingOf(storeOf(history), { since: 3 }, 50)
+    expect(listing.totals.requests).toBe(2)
+    expect(listing.totals.tokens.input).toBe(200)
+  })
+
+  it('keeps a request sitting exactly on the lower bound', () => {
+    const listing = listingOf(storeOf(history), { since: 4 }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['a'])
+  })
+
+  it('combines the time range with a provider filter', () => {
+    const listing = listingOf(storeOf(history), { since: 2, provider: 'commandcode' }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['a', 'b'])
+  })
 })

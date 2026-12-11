@@ -1,0 +1,104 @@
+/**
+ * The time ranges the reader can narrow the figures to.
+ *
+ * Two kinds meet here and they are not the same question. A rolling window ("the
+ * last hour") ends now and is what answers "how am I doing". A calendar range
+ * ("today") ends at a boundary the reader lives by and answers "how did today
+ * go" — it is shorter than a day at breakfast. Both end up as one lower bound,
+ * which is all the listing needs.
+ *
+ * Boundaries are computed from the browser's own clock and calendar, so they
+ * follow the reader's timezone rather than the Host's.
+ */
+
+/** The ranges the control offers, as a closed set so a label map cannot miss one. */
+export type RangeId = 'all' | 'hour' | 'day' | 'week' | 'month' | 'today' | 'thisWeek' | 'thisMonth'
+
+/** One selectable range. */
+export interface RangeOption {
+  /** Stable id, which also names the locale key that labels it. */
+  readonly id: RangeId
+  /**
+   * The lower bound this range imposes.
+   * @param now - the reader's current instant.
+   * @returns epoch milliseconds, or undefined for the whole history.
+   */
+  since(now: Date): number | undefined
+}
+
+/** Milliseconds in one hour. */
+const HOUR_MS = 3_600_000
+
+/** Milliseconds in one day. */
+const DAY_MS = 86_400_000
+
+/**
+ * Midnight at the start of the day `now` falls in, in the reader's timezone.
+ * @param now - any instant.
+ * @returns that day's first millisecond.
+ */
+export function startOfDay(now: Date): number {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+}
+
+/**
+ * Midnight at the start of the week `now` falls in, counting from Monday.
+ * @param now - any instant.
+ * @returns that week's first millisecond.
+ */
+export function startOfWeek(now: Date): number {
+  // getDay() puts Sunday at 0; a Monday-start week needs it at 6.
+  const daysSinceMonday = (now.getDay() + 6) % 7
+  return startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysSinceMonday))
+}
+
+/**
+ * Midnight at the start of the month `now` falls in.
+ * @param now - any instant.
+ * @returns that month's first millisecond.
+ */
+export function startOfMonth(now: Date): number {
+  return new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+}
+
+/** Every range the control offers, in the order it shows them. */
+export const RANGE_OPTIONS: readonly RangeOption[] = [
+  { id: 'all', since: () => undefined },
+  { id: 'hour', since: now => now.getTime() - HOUR_MS },
+  { id: 'day', since: now => now.getTime() - DAY_MS },
+  { id: 'week', since: now => now.getTime() - 7 * DAY_MS },
+  { id: 'month', since: now => now.getTime() - 30 * DAY_MS },
+  { id: 'today', since: startOfDay },
+  { id: 'thisWeek', since: startOfWeek },
+  { id: 'thisMonth', since: startOfMonth },
+]
+
+/** The range the page opens on, which is the whole retained history. */
+export const DEFAULT_RANGE: RangeId = 'all'
+
+/**
+ * Whether a value from the control names a range.
+ *
+ * The select's value arrives as a plain string, and narrowing it here keeps the
+ * label map exhaustive instead of indexing it with whatever the DOM reported.
+ * @param value - candidate id.
+ * @returns whether it is a range id.
+ */
+export function isRangeId(value: string): value is RangeId {
+  return RANGE_OPTIONS.some(option => option.id === value)
+}
+
+/**
+ * Resolve a range id to its lower bound.
+ *
+ * An id that is no longer offered (a stale browser tab, a renamed range) falls
+ * back to the default rather than to a bound nobody chose.
+ * @param id - range id from the control.
+ * @param now - the reader's current instant.
+ * @returns epoch milliseconds, or undefined for the whole history.
+ */
+export function rangeSince(id: string, now: Date): number | undefined {
+  const option = RANGE_OPTIONS.find(candidate => candidate.id === id)
+    ?? RANGE_OPTIONS.find(candidate => candidate.id === DEFAULT_RANGE)
+  return option?.since(now)
+}

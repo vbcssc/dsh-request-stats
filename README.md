@@ -1,8 +1,8 @@
 # dsh-request-stats
 
-Per-request usage statistics for the DeepSeek Harness Web GUI, rendered as a
-first-level Settings page: model, token accounting, cost, first-token latency,
-total time, and output throughput for every model call this machine makes.
+Per-request usage statistics for the DeepSeek Harness Web GUI, rendered as the
+`Usage` tab of the conversation view: model, token accounting, cost, first-token
+latency, total time, and throughput for every model call this machine makes.
 
 The Host measures every request as it streams and keeps the records on disk, so
 the page shows a machine-wide history that survives session switches and
@@ -10,19 +10,30 @@ restarts rather than the usage of the conversation currently open.
 
 ## What the page shows
 
+Four cards above the table: requests, total tokens, cache hit rate, and total
+cost. The **period** control at the top right decides which span they count, and
+which requests the table lists.
+
+| Period | Lower bound |
+|---|---|
+| All | The whole retained history (default) |
+| Last hour / 24 hours / 7 days / 30 days | Measured back from the moment of the load |
+| Today / This week / This month | Local midnight, local Monday, or the first of the month |
+
+A rolling window is recomputed on every load, so it always ends at the moment the
+figures were fetched rather than at the moment the reader picked it. Calendar
+periods cut their boundary in the browser's timezone; the Host does not guess
+where the reader is.
+
 One row per settled request, newest first:
 
 | Column | Content |
 |---|---|
 | Model | Provider model id, with its provider route beneath it |
-| Group | `Conversation` for a normal turn, `Auxiliary` for a plugin call (a digest, a title) with its stated purpose |
-| TOKEN | `↓` billed input, `↑` output, and the summed total |
-| Cost | Billed amount under the configured unit prices, or why no amount exists |
-| Latency | First token, total time, and output tokens per second |
+| TOKEN | Input, output, cache read with its hit rate, cache write, and the total |
+| Cost | Billed amount under the configured unit prices, with the currency in the header |
+| Latency | First token, total time, throughput over the decode window, and end to end |
 | Time | Local dispatch time, plus the failure reason for a request that did not complete |
-
-Above the table, three cards total the requests, the tokens, and the cost stored
-on this machine.
 
 ## Cost is configured, never assumed
 
@@ -75,8 +86,9 @@ instead of being misread.
 
 Both sit on the authenticated `/api` channel the shell already serves:
 
-- `GET /api/request-stats/requests?limit=&offset=` — one page of the listing,
-  with totals over everything stored and the current price table.
+- `GET /api/request-stats/requests?limit=&offset=&provider=&model=&since=` — one page of
+  the listing, with totals over what the filters match, the current price table, and the
+  currency. `since` is a lower bound in epoch milliseconds.
 - `GET /api/request-stats/prices` — the price table.
 - `POST /api/request-stats/prices` — replace the price table. A cross-origin
   write is refused with 403; an empty row is how the page deletes a route's price.

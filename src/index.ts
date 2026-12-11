@@ -152,6 +152,7 @@ export function totalsOf(records: readonly RequestRecord[], prices: RequestPrice
 function matchesFilter(record: RequestRecord, filter: RequestStatsFilter): boolean {
   if (filter.provider !== undefined && record.provider !== filter.provider) return false
   if (filter.model !== undefined && record.model !== filter.model) return false
+  if (filter.since !== undefined && record.time < filter.since) return false
   return true
 }
 
@@ -408,11 +409,13 @@ export function apply(ctx: Context, config: Config): void {
       const offset = integerParam(url, 'offset')
       const provider = url.searchParams.get('provider')
       const model = url.searchParams.get('model')
+      const since = integerParam(url, 'since')
       const query: RequestStatsQuery = {
         ...limit === undefined ? {} : { limit },
         ...offset === undefined ? {} : { offset },
         ...provider === null || provider === '' ? {} : { provider },
         ...model === null || model === '' ? {} : { model },
+        ...since === undefined ? {} : { since },
       }
       return Response.json(listingOf(store, query, resolved.maxPageSize, currency), {
         headers: { 'cache-control': 'no-store' },

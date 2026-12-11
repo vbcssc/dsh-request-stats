@@ -15,6 +15,9 @@ import type {
   RequestCurrency, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
 import { fetchListing } from './request.ts'
+import { DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, rangeSince } from './ranges.ts'
+import type { RangeId } from './ranges.ts'
+import type { RequestStatsKey } from './locales.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
 import { css } from './styles.ts'
 
@@ -23,6 +26,18 @@ const PAGE_SIZES = [10, 20, 50] as const
 
 /** Rows per page before the reader picks another size. */
 const DEFAULT_PAGE_SIZE = 20
+
+/** Locale key for each range's option label; exhaustive over the range set. */
+const RANGE_LABELS: Readonly<Record<RangeId, RequestStatsKey>> = {
+  all: 'range.all',
+  hour: 'range.hour',
+  day: 'range.day',
+  week: 'range.week',
+  month: 'range.month',
+  today: 'range.today',
+  thisWeek: 'range.thisWeek',
+  thisMonth: 'range.thisMonth',
+}
 
 /** Relaxed poll interval while the page is open, in milliseconds. */
 const POLL_INTERVAL_MS = 5_000
@@ -218,6 +233,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   const [provider, setProvider] = useState('')
   const [model, setModel] = useState('')
+  const [range, setRange] = useState(DEFAULT_RANGE)
   const sequence = useRef(0)
   // A filter or page-size edit changes which rows a page offset addresses, so
   // the old offset can point past the end. Returning to the first page on the
@@ -231,12 +247,17 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   const load = useCallback(async (nextOffset: number): Promise<void> => {
     const generation = sequence.current + 1
     sequence.current = generation
+    // Resolved per load rather than once per choice: a rolling window has to keep
+    // ending at the moment the figures were fetched, or it would freeze at the
+    // instant the reader picked it.
+    const since = rangeSince(range, new Date())
     try {
       const listing = await fetchListing({
         limit: pageSize,
         offset: nextOffset,
         ...provider === '' ? {} : { provider },
         ...model === '' ? {} : { model },
+        ...since === undefined ? {} : { since },
       })
       if (generation !== sequence.current) return
       setState({ kind: 'ready', listing })
@@ -244,7 +265,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
       if (generation !== sequence.current) return
       setState({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
     }
-  }, [pageSize, provider, model])
+  }, [pageSize, provider, model, range])
 
   useEffect(() => {
     void load(offset)
@@ -281,6 +302,23 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     <div className={css.page}>
       <header className={css.head}>
         <p className={css.description}>{t('description')}</p>
+        {/* Above the figures rather than beside the table: the range decides what
+            every card below it counts, so it has to be read before them. */}
+        <label className={css.rangeControl}>
+          <span className={css.filterLabel}>{t('filter.range')}</span>
+          <select
+            className={css.select}
+            value={range}
+            onChange={(event) => {
+              const next = event.target.value
+              if (isRangeId(next)) applyView(() => { setRange(next) })
+            }}
+          >
+            {RANGE_OPTIONS.map(option => (
+              <option key={option.id} value={option.id}>{t(RANGE_LABELS[option.id])}</option>
+            ))}
+          </select>
+        </label>
       </header>
 
       {state.kind === 'loading' ? <p className={css.empty}>{t('loading')}</p> : null}

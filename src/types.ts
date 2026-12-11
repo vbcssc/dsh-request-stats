@@ -181,6 +181,15 @@ export interface RequestStatsFilter {
   readonly provider?: string
   /** Only requests for this model; omitted means every model. */
   readonly model?: string
+  /**
+   * Only requests dispatched at or after this instant, in epoch milliseconds;
+   * omitted means the whole retained history.
+   *
+   * An instant rather than a range name, because the ranges a reader picks are
+   * calendar-aligned in their own timezone: "today" begins at the browser's local
+   * midnight, which the Host cannot know.
+   */
+  readonly since?: number
 }
 
 /** Query one page of the listing. */

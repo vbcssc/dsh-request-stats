@@ -10,6 +10,7 @@
 export const css = {
   page: 'dsh-rs-page',
   head: 'dsh-rs-head',
+  rangeControl: 'dsh-rs-range-control',
   description: 'dsh-rs-description',
   toolbar: 'dsh-rs-toolbar',
   toolbarSpacer: 'dsh-rs-toolbar-spacer',
@@ -92,7 +93,21 @@ export function stylesheet(): string {
   color: var(--dsw-alias-label-primary, inherit);
   font-size: var(--dsh-content-font-size-secondary, 13px);
 }
-.${css.head} { display: flex; flex-direction: column; gap: 4px; }
+/* Description and range control share one line where there is room; the control
+   wraps below the text rather than squeezing it on a narrow window. */
+.${css.head} {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.${css.rangeControl} {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+}
 .${css.description} {
   margin: 0;
   color: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.9));
