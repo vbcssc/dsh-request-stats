@@ -116,4 +116,13 @@ describe('listingOf filtering', () => {
     const listing = listingOf(storeOf(history), { since: 2, provider: 'commandcode' }, 50)
     expect(listing.rows.map(row => row.id)).toEqual(['a', 'b'])
   })
+  it('echoes the lower bound it applied, so a stale Host is detectable', () => {
+    const listing = listingOf(storeOf(history), { since: 3 }, 50)
+    expect(listing.appliedSince).toBe(3)
+  })
+
+  it('echoes no bound when none was asked for', () => {
+    const listing = listingOf(storeOf(history), {}, 50)
+    expect(listing.appliedSince).toBeUndefined()
+  })
 })

@@ -264,6 +264,7 @@ export function listingOf(
     stored: matching.length,
     routes: routesOf(everything),
     currency,
+    ...query.since === undefined ? {} : { appliedSince: query.since },
   }
 }
 

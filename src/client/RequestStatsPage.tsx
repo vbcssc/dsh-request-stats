@@ -280,6 +280,10 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   // No currency before the first listing arrives; the header states that rather
   // than assuming one.
   const currency = listing?.currency ?? { symbol: '', code: '?' }
+  // A Host that predates the period control ignores the bound it is sent and
+  // answers with everything, which reads as "the period made no difference". The
+  // echo is what tells that apart from a range that genuinely holds no requests.
+  const rangeIgnored = range !== 'all' && listing !== undefined && listing.appliedSince === undefined
   const rows = listing?.rows ?? []
   const knownRoutes = listing?.routes ?? []
   const providers = useMemo(
@@ -333,6 +337,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
         )
         : null}
 
+      {rangeIgnored ? <p className={css.warn}>{t('range.hostStale')}</p> : null}
       {listing !== undefined
         ? (
           <>

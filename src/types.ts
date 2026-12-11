@@ -148,6 +148,14 @@ export interface RequestStatsListing {
   readonly routes: readonly RequestStatsRoute[]
   /** Currency the price table is denominated in. */
   readonly currency: RequestCurrency
+  /**
+   * The lower bound the Host actually applied, echoed from the query.
+   *
+   * A Host older than the page ignores a `since` it does not know, and answers as
+   * if the whole history had been asked for. Echoing the bound lets the page tell
+   * that silent mismatch from a genuinely empty range.
+   */
+  readonly appliedSince?: number
 }
 
 /**
