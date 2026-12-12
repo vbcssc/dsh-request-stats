@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, rangeSince, startOfDay, startOfMonth, startOfWeek,
+  DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeSince, startOfDay, startOfMonth, startOfWeek,
 } from '../src/client/ranges.ts'
 
 const HOUR = 3_600_000
@@ -90,5 +90,30 @@ describe('range ids', () => {
   it('recognizes only the offered ids', () => {
     expect(isRangeId('today')).toBe(true)
     expect(isRangeId('quarter')).toBe(false)
+  })
+})
+
+describe('ignored period', () => {
+  it('reports an ignored period when a bound was sent and none came back', () => {
+    expect(periodIgnored(1_700_000_000_000, undefined)).toBe(true)
+  })
+
+  it('stays quiet when the response echoes the bound it was sent', () => {
+    expect(periodIgnored(1_700_000_000_000, 1_700_000_000_000)).toBe(false)
+  })
+
+  it('stays quiet when no period was requested', () => {
+    // The whole-history request carries no bound, so nothing was ignored.
+    expect(periodIgnored(undefined, undefined)).toBe(false)
+  })
+
+  it('is the pairing that matters, not the current selection', () => {
+    // Picking a period leaves the previous listing on screen until the new one
+    // arrives; judging that leftover by the new selection would flash the notice.
+    const leftoverFromWholeHistory = undefined
+    const boundThisRequestSent = 1_700_000_000_000
+
+    expect(periodIgnored(boundThisRequestSent, leftoverFromWholeHistory)).toBe(true)
+    expect(periodIgnored(undefined, leftoverFromWholeHistory)).toBe(false)
   })
 })

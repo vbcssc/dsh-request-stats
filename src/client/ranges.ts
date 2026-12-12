@@ -102,3 +102,18 @@ export function rangeSince(id: string, now: Date): number | undefined {
     ?? RANGE_OPTIONS.find(candidate => candidate.id === DEFAULT_RANGE)
   return option?.since(now)
 }
+
+/**
+ * Whether a response answered a period it did not apply.
+ *
+ * The caller must pass the bound it sent and the bound that same response echoed.
+ * Passing the current selection instead would report a stale Host for as long as
+ * a newly requested listing is still in flight, because the listing on screen
+ * then still belongs to the previous request.
+ * @param requested - the lower bound this request carried, or undefined for none.
+ * @param applied - the lower bound the response echoed back.
+ * @returns whether the request asked for a period the answer ignored.
+ */
+export function periodIgnored(requested: number | undefined, applied: number | undefined): boolean {
+  return requested !== undefined && applied === undefined
+}
