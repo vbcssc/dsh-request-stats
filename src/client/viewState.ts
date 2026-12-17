@@ -1,0 +1,88 @@
+/**
+ * The reader's filter selection, kept in browser storage.
+ *
+ * The page's React state dies whenever its view remounts (a tab switch, a
+ * rebuilt conversation view, a reload). Losing which model the reader was
+ * studying every time defeats the purpose of looking at the figures, so the
+ * selection is written to storage and restored on mount.
+ */
+
+import { DEFAULT_RANGE, isRangeId } from './ranges.ts'
+import type { RangeId } from './ranges.ts'
+
+/** Row counts the reader can choose between. */
+export const PAGE_SIZES = [10, 20, 50] as const
+
+/** Rows per page before the reader picks another size. */
+export const DEFAULT_PAGE_SIZE = 20
+
+/** Browser storage key holding the selection. */
+const STORAGE_KEY = 'dsh.request-stats.view'
+
+/** The selection the page restores and writes back. */
+export interface RequestStatsView {
+  readonly range: RangeId
+  readonly provider: string
+  readonly model: string
+  readonly pageSize: number
+}
+
+/** Selection before the reader has touched anything. */
+export const DEFAULT_VIEW: RequestStatsView = {
+  range: DEFAULT_RANGE,
+  provider: '',
+  model: '',
+  pageSize: DEFAULT_PAGE_SIZE,
+}
+
+/**
+ * Turn one stored value into a selection the page can use.
+ *
+ * A value written by an older build may name a range or a page size this one
+ * no longer offers; each field falls back on its own so one stale field does
+ * not throw away the other three.
+ * @param raw - the storage value, or null when nothing was stored yet.
+ * @returns the selection, with unusable fields replaced by their defaults.
+ */
+export function parseRequestStatsView(raw: string | null): RequestStatsView {
+  if (raw === null) return DEFAULT_VIEW
+  let value: unknown
+  try { value = JSON.parse(raw) } catch { return DEFAULT_VIEW }
+  if (typeof value !== 'object' || value === null) return DEFAULT_VIEW
+  const stored = value as Record<string, unknown>
+  return {
+    range: typeof stored['range'] === 'string' && isRangeId(stored['range']) ? stored['range'] : DEFAULT_VIEW.range,
+    provider: typeof stored['provider'] === 'string' ? stored['provider'] : DEFAULT_VIEW.provider,
+    model: typeof stored['model'] === 'string' ? stored['model'] : DEFAULT_VIEW.model,
+    pageSize: typeof stored['pageSize'] === 'number' && (PAGE_SIZES as readonly number[]).includes(stored['pageSize'])
+      ? stored['pageSize']
+      : DEFAULT_VIEW.pageSize,
+  }
+}
+
+/**
+ * Read the stored selection, falling back when storage is unavailable.
+ * @returns the reader's last selection, or the defaults.
+ */
+export function readRequestStatsView(): RequestStatsView {
+  if (typeof localStorage === 'undefined') return DEFAULT_VIEW
+  try {
+    return parseRequestStatsView(localStorage.getItem(STORAGE_KEY))
+  } catch {
+    // Storage can be disabled or throw on read; the defaults still work.
+    return DEFAULT_VIEW
+  }
+}
+
+/**
+ * Store the selection so the next mount restores it.
+ * @param view - the selection on screen now.
+ */
+export function writeRequestStatsView(view: RequestStatsView): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(view))
+  } catch {
+    // A full or disabled store costs the restore, not the page.
+  }
+}

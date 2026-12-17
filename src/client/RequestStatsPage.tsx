@@ -15,17 +15,12 @@ import type {
   RequestCurrency, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
 import { fetchListing } from './request.ts'
-import { DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds } from './ranges.ts'
+import { RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds } from './ranges.ts'
 import type { RangeId } from './ranges.ts'
 import type { RequestStatsKey } from './locales.ts'
+import { PAGE_SIZES, readRequestStatsView, writeRequestStatsView } from './viewState.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
 import { css } from './styles.ts'
-
-/** Row counts the reader can choose between. */
-const PAGE_SIZES = [10, 20, 50] as const
-
-/** Rows per page before the reader picks another size. */
-const DEFAULT_PAGE_SIZE = 20
 
 /** Locale key for each range's option label; exhaustive over the range set. */
 const RANGE_LABELS: Readonly<Record<RangeId, RequestStatsKey>> = {
@@ -243,10 +238,11 @@ function Totals({ totals, stored, currency, t }: { totals: RequestStatsTotals; s
 export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
   const [offset, setOffset] = useState(0)
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
-  const [provider, setProvider] = useState('')
-  const [model, setModel] = useState('')
-  const [range, setRange] = useState(DEFAULT_RANGE)
+  const [initialView] = useState(readRequestStatsView)
+  const [pageSize, setPageSize] = useState<number>(initialView.pageSize)
+  const [provider, setProvider] = useState(initialView.provider)
+  const [model, setModel] = useState(initialView.model)
+  const [range, setRange] = useState<RangeId>(initialView.range)
   const sequence = useRef(0)
   // A filter or page-size edit changes which rows a page offset addresses, so
   // the old offset can point past the end. Returning to the first page on the
@@ -289,6 +285,10 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     const timer = setInterval(() => { void load(offset) }, POLL_INTERVAL_MS)
     return () => { clearInterval(timer) }
   }, [load, offset])
+
+  useEffect(() => {
+    writeRequestStatsView({ range, provider, model, pageSize })
+  }, [range, provider, model, pageSize])
 
   const listing = state.kind === 'ready' ? state.listing : undefined
   // No currency before the first listing arrives; the header states that rather
