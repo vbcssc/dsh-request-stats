@@ -125,4 +125,26 @@ describe('listingOf filtering', () => {
     const listing = listingOf(storeOf(history), {}, 50)
     expect(listing.appliedSince).toBeUndefined()
   })
+
+  it('drops a request sitting exactly on the exclusive upper bound', () => {
+    const listing = listingOf(storeOf(history), { since: 2, until: 4 }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['b', 'c'])
+    expect(listing.stored).toBe(2)
+  })
+
+  it('keeps the upper bound out of the totals too', () => {
+    const listing = listingOf(storeOf(history), { since: 2, until: 4 }, 50)
+    expect(listing.totals.requests).toBe(2)
+    expect(listing.totals.tokens.input).toBe(200)
+  })
+
+  it('leaves a request below the upper bound inside', () => {
+    const listing = listingOf(storeOf(history), { since: 2, until: 3.5 }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['b', 'c'])
+  })
+
+  it('applies the upper bound without any lower bound', () => {
+    const listing = listingOf(storeOf(history), { until: 3 }, 50)
+    expect(listing.rows.map(row => row.id)).toEqual(['c', 'd'])
+  })
 })

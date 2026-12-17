@@ -46,6 +46,23 @@ describe('listing request', () => {
     expect(lastQuery().get('since')).toBe('1700000000000')
   })
 
+  it('carries the upper bound of a closed range as an until parameter', async () => {
+    stubFetch({ rows: [], totals: {}, prices: {}, stored: 0, routes: [] })
+
+    await fetchListing({ since: 100, until: 200 })
+
+    expect(lastQuery().get('until')).toBe('200')
+    expect(lastQuery().get('since')).toBe('100')
+  })
+
+  it('omits until for a range that has no upper bound', async () => {
+    stubFetch({ rows: [], totals: {}, prices: {}, stored: 0, routes: [] })
+
+    await fetchListing({ since: 100 })
+
+    expect(lastQuery().has('until')).toBe(false)
+  })
+
   it('carries the provider and model filters', async () => {
     stubFetch({ rows: [], totals: {}, prices: {}, stored: 0, routes: [] })
 

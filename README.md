@@ -19,6 +19,7 @@ which requests the table lists.
 | All | The whole retained history (default) |
 | Last hour / 24 hours / 7 days / 30 days | Measured back from the moment of the load |
 | Today / This week / This month | Local midnight, local Monday, or the first of the month |
+| Yesterday | Local midnight yesterday up to, but not including, local midnight today |
 
 A rolling window is recomputed on every load, so it always ends at the moment the
 figures were fetched rather than at the moment the reader picked it. Calendar
@@ -86,9 +87,10 @@ instead of being misread.
 
 Both sit on the authenticated `/api` channel the shell already serves:
 
-- `GET /api/request-stats/requests?limit=&offset=&provider=&model=&since=` — one page of
-  the listing, with totals over what the filters match, the current price table, and the
-  currency. `since` is a lower bound in epoch milliseconds.
+- `GET /api/request-stats/requests?limit=&offset=&provider=&model=&since=&until=` — one
+  page of the listing, with totals over what the filters match, the current price table, and
+  the currency. `since` is an inclusive lower bound and `until` an exclusive upper bound, in
+  epoch milliseconds.
 - `GET /api/request-stats/prices` — the price table.
 - `POST /api/request-stats/prices` — replace the price table. A cross-origin
   write is refused with 403; an empty row is how the page deletes a route's price.

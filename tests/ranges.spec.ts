@@ -1,15 +1,16 @@
 /**
- * The range control turns a reader's choice into one lower bound.
+ * The range control turns a reader's choice into one span of time.
  *
  * Two kinds of answer share the control. A rolling window ends now, so it must be
  * recomputed on every load rather than frozen when the reader picked it. A
  * calendar range ends at a boundary the reader lives by, which is why the bounds
- * come from the browser's own calendar instead of the Host's clock.
+ * come from the browser's own calendar instead of the Host's clock. "Yesterday"
+ * is the one range with both ends, since a lower bound alone would run into today.
  */
 
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeSince, startOfDay, startOfMonth, startOfWeek,
+  DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds, startOfDay, startOfMonth, startOfWeek,
 } from '../src/client/ranges.ts'
 
 const HOUR = 3_600_000
@@ -42,37 +43,47 @@ describe('range bounds', () => {
   const now = new Date(2026, 11, 11, 12, 0, 0)
 
   it('imposes no bound for the whole history', () => {
-    expect(rangeSince('all', now)).toBeUndefined()
+    expect(rangeBounds('all', now)).toEqual({})
   })
 
   it('measures rolling windows back from the moment of the load', () => {
-    expect(rangeSince('hour', now)).toBe(now.getTime() - HOUR)
-    expect(rangeSince('day', now)).toBe(now.getTime() - DAY)
-    expect(rangeSince('week', now)).toBe(now.getTime() - 7 * DAY)
-    expect(rangeSince('month', now)).toBe(now.getTime() - 30 * DAY)
+    expect(rangeBounds('hour', now)).toEqual({ since: now.getTime() - HOUR })
+    expect(rangeBounds('day', now)).toEqual({ since: now.getTime() - DAY })
+    expect(rangeBounds('week', now)).toEqual({ since: now.getTime() - 7 * DAY })
+    expect(rangeBounds('month', now)).toEqual({ since: now.getTime() - 30 * DAY })
   })
 
   it('measures calendar ranges from their own boundary', () => {
-    expect(rangeSince('today', now)).toBe(startOfDay(now))
-    expect(rangeSince('thisWeek', now)).toBe(startOfWeek(now))
-    expect(rangeSince('thisMonth', now)).toBe(startOfMonth(now))
+    expect(rangeBounds('today', now)).toEqual({ since: startOfDay(now) })
+    expect(rangeBounds('thisWeek', now)).toEqual({ since: startOfWeek(now) })
+    expect(rangeBounds('thisMonth', now)).toEqual({ since: startOfMonth(now) })
+  })
+
+  it('spans the whole of yesterday and stops at today', () => {
+    const yesterday = new Date(2026, 11, 10)
+
+    expect(rangeBounds('yesterday', now)).toEqual({
+      since: startOfDay(yesterday),
+      until: startOfDay(now),
+    })
   })
 
   it('answers a later instant inside the same calendar day identically', () => {
     const later = new Date(2026, 11, 11, 23, 59, 59)
 
-    expect(rangeSince('today', later)).toBe(rangeSince('today', now))
+    expect(rangeBounds('today', later)).toEqual(rangeBounds('today', now))
+    expect(rangeBounds('yesterday', later)).toEqual(rangeBounds('yesterday', now))
   })
 
   it('moves a rolling window as the clock advances', () => {
     const later = new Date(now.getTime() + DAY)
 
-    expect(rangeSince('day', later)).toBeGreaterThan(rangeSince('day', now) ?? 0)
+    expect(rangeBounds('day', later).since).toBeGreaterThan(rangeBounds('day', now).since ?? 0)
   })
 
   it('falls back to the default for an id no longer offered', () => {
-    expect(rangeSince('quarter', now)).toBeUndefined()
-    expect(rangeSince('', now)).toBeUndefined()
+    expect(rangeBounds('quarter', now)).toEqual({})
+    expect(rangeBounds('', now)).toEqual({})
   })
 })
 
@@ -89,6 +100,7 @@ describe('range ids', () => {
 
   it('recognizes only the offered ids', () => {
     expect(isRangeId('today')).toBe(true)
+    expect(isRangeId('yesterday')).toBe(true)
     expect(isRangeId('quarter')).toBe(false)
   })
 })

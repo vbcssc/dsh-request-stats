@@ -4,26 +4,34 @@
  * Two kinds meet here and they are not the same question. A rolling window ("the
  * last hour") ends now and is what answers "how am I doing". A calendar range
  * ("today") ends at a boundary the reader lives by and answers "how did today
- * go" — it is shorter than a day at breakfast. Both end up as one lower bound,
- * which is all the listing needs.
+ * go" — it is shorter than a day at breakfast. Most ranges are one open-ended
+ * lower bound; "yesterday" is the exception, since it must not run into today.
  *
  * Boundaries are computed from the browser's own clock and calendar, so they
  * follow the reader's timezone rather than the Host's.
  */
 
 /** The ranges the control offers, as a closed set so a label map cannot miss one. */
-export type RangeId = 'all' | 'hour' | 'day' | 'week' | 'month' | 'today' | 'thisWeek' | 'thisMonth'
+export type RangeId = 'all' | 'hour' | 'day' | 'week' | 'month' | 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'
+
+/** Epoch-millisecond bounds of one range; an omitted field imposes no bound. */
+export interface RangeBounds {
+  /** Earliest instant included, inclusive. */
+  readonly since?: number
+  /** Instant excluded and everything after it. */
+  readonly until?: number
+}
 
 /** One selectable range. */
 export interface RangeOption {
   /** Stable id, which also names the locale key that labels it. */
   readonly id: RangeId
   /**
-   * The lower bound this range imposes.
+   * The bounds this range imposes.
    * @param now - the reader's current instant.
-   * @returns epoch milliseconds, or undefined for the whole history.
+   * @returns epoch-millisecond bounds; both omitted for the whole history.
    */
-  since(now: Date): number | undefined
+  bounds(now: Date): RangeBounds
 }
 
 /** Milliseconds in one hour. */
@@ -63,14 +71,21 @@ export function startOfMonth(now: Date): number {
 
 /** Every range the control offers, in the order it shows them. */
 export const RANGE_OPTIONS: readonly RangeOption[] = [
-  { id: 'all', since: () => undefined },
-  { id: 'hour', since: now => now.getTime() - HOUR_MS },
-  { id: 'day', since: now => now.getTime() - DAY_MS },
-  { id: 'week', since: now => now.getTime() - 7 * DAY_MS },
-  { id: 'month', since: now => now.getTime() - 30 * DAY_MS },
-  { id: 'today', since: startOfDay },
-  { id: 'thisWeek', since: startOfWeek },
-  { id: 'thisMonth', since: startOfMonth },
+  { id: 'all', bounds: () => ({}) },
+  { id: 'hour', bounds: now => ({ since: now.getTime() - HOUR_MS }) },
+  { id: 'day', bounds: now => ({ since: now.getTime() - DAY_MS }) },
+  { id: 'week', bounds: now => ({ since: now.getTime() - 7 * DAY_MS }) },
+  { id: 'month', bounds: now => ({ since: now.getTime() - 30 * DAY_MS }) },
+  { id: 'today', bounds: now => ({ since: startOfDay(now) }) },
+  {
+    id: 'yesterday',
+    bounds: now => ({
+      since: startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)),
+      until: startOfDay(now),
+    }),
+  },
+  { id: 'thisWeek', bounds: now => ({ since: startOfWeek(now) }) },
+  { id: 'thisMonth', bounds: now => ({ since: startOfMonth(now) }) },
 ]
 
 /** The range the page opens on, which is the whole retained history. */
@@ -89,18 +104,18 @@ export function isRangeId(value: string): value is RangeId {
 }
 
 /**
- * Resolve a range id to its lower bound.
+ * Resolve a range id to its bounds.
  *
  * An id that is no longer offered (a stale browser tab, a renamed range) falls
  * back to the default rather than to a bound nobody chose.
  * @param id - range id from the control.
  * @param now - the reader's current instant.
- * @returns epoch milliseconds, or undefined for the whole history.
+ * @returns epoch-millisecond bounds; both omitted for the whole history.
  */
-export function rangeSince(id: string, now: Date): number | undefined {
+export function rangeBounds(id: string, now: Date): RangeBounds {
   const option = RANGE_OPTIONS.find(candidate => candidate.id === id)
     ?? RANGE_OPTIONS.find(candidate => candidate.id === DEFAULT_RANGE)
-  return option?.since(now)
+  return option?.bounds(now) ?? {}
 }
 
 /**

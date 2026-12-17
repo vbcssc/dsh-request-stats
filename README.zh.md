@@ -14,6 +14,7 @@
 | 全部 | 保留期内的整份历史（默认） |
 | 最近 1 小时 / 24 小时 / 7 天 / 30 天 | 从取数那一刻往回推 |
 | 今天 / 本周 / 本月 | 本地时区的当日零点 / 本周一零点 / 本月 1 号零点 |
+| 昨天 | 本地时区昨日零点到今日零点，不含今天 |
 
 滚动窗口在每次加载时重新计算，所以它始终结束于取数那一刻，而不是选定它的那一刻。
 日历区间按浏览器所在时区切边界，Host 不猜你在哪个时区。
@@ -73,8 +74,9 @@ TOKEN 计价。
 
 两条都挂在宿主已有的鉴权 `/api` 通道上：
 
-- `GET /api/request-stats/requests?limit=&offset=&provider=&model=&since=` —— 一页列表，
-  附带符合筛选条件的总计、当前价目表与币种。`since` 是 epoch 毫秒的起始时刻。
+- `GET /api/request-stats/requests?limit=&offset=&provider=&model=&since=&until=` —— 一页
+  列表，附带符合筛选条件的总计、当前价目表与币种。`since` 是含入的起始时刻，`until` 是
+  排除的截止时刻，均为 epoch 毫秒。
 - `GET /api/request-stats/prices` —— 价目表。
 - `POST /api/request-stats/prices` —— 整表替换。跨站写入返回 403；清空某线路的全部字段
   就是删除该线路的单价。

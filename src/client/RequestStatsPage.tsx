@@ -15,7 +15,7 @@ import type {
   RequestCurrency, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
 import { fetchListing } from './request.ts'
-import { DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeSince } from './ranges.ts'
+import { DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds } from './ranges.ts'
 import type { RangeId } from './ranges.ts'
 import type { RequestStatsKey } from './locales.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
@@ -35,6 +35,7 @@ const RANGE_LABELS: Readonly<Record<RangeId, RequestStatsKey>> = {
   week: 'range.week',
   month: 'range.month',
   today: 'range.today',
+  yesterday: 'range.yesterday',
   thisWeek: 'range.thisWeek',
   thisMonth: 'range.thisMonth',
 }
@@ -262,17 +263,18 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     // Resolved per load rather than once per choice: a rolling window has to keep
     // ending at the moment the figures were fetched, or it would freeze at the
     // instant the reader picked it.
-    const since = rangeSince(range, new Date())
+    const bounds = rangeBounds(range, new Date())
     try {
       const listing = await fetchListing({
         limit: pageSize,
         offset: nextOffset,
         ...provider === '' ? {} : { provider },
         ...model === '' ? {} : { model },
-        ...since === undefined ? {} : { since },
+        ...bounds.since === undefined ? {} : { since: bounds.since },
+        ...bounds.until === undefined ? {} : { until: bounds.until },
       })
       if (generation !== sequence.current) return
-      setState({ kind: 'ready', listing, rangeIgnored: periodIgnored(since, listing.appliedSince) })
+      setState({ kind: 'ready', listing, rangeIgnored: periodIgnored(bounds.since, listing.appliedSince) })
     } catch (error) {
       if (generation !== sequence.current) return
       setState({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })

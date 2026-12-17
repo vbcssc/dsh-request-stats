@@ -198,6 +198,14 @@ export interface RequestStatsFilter {
    * midnight, which the Host cannot know.
    */
   readonly since?: number
+  /**
+   * Only requests dispatched before this instant, in epoch milliseconds;
+   * omitted means no upper limit.
+   *
+   * An exclusive upper bound is needed by a range that is a closed calendar day
+   * ("yesterday"): a lower bound alone would let today's requests in.
+   */
+  readonly until?: number
 }
 
 /** Query one page of the listing. */
