@@ -139,6 +139,16 @@ describe('RequestStatsStore', () => {
     expect(second.append(record(2))).toBe('req-2')
   })
 
+  it('keeps the provider-reported model through a reload', async () => {
+    const path = await temporaryPath()
+    const first = await openAt(path)
+    first.append({ ...record(1), responseModel: 'deepseek-v4.1-flash-dedicated' })
+    await first.close()
+
+    const second = await openAt(path)
+    expect(second.list()[0]?.responseModel).toBe('deepseek-v4.1-flash-dedicated')
+  })
+
   it('starts empty when the document does not exist yet', async () => {
     const note = logger()
     const { store } = await openFresh(10, note)

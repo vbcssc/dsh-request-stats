@@ -30,6 +30,12 @@ export interface RequestRecord {
   /** Provider model id the request was sent to. */
   readonly model: string
   /**
+   * Model id the provider reported in its response when it differs from
+   * {@link model}, e.g. a gateway alias like `auto` routed to a concrete model.
+   * Absent when the provider echoed the requested id or reported none.
+   */
+  readonly responseModel?: string
+  /**
    * Session the request belonged to, or `undefined` for a call the harness
    * made outside any session (titles, compaction probes, plugin one-shots).
    */

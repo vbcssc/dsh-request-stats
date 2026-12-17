@@ -30,7 +30,7 @@ One row per settled request, newest first:
 
 | Column | Content |
 |---|---|
-| Model | Provider model id, with its provider route beneath it |
+| Model | Provider model id, with its provider route beneath it; when the provider reported a different model id for the answer, one more line names the upstream model (an `auto` alias routed to a concrete model) |
 | TOKEN | Input, output, cache read with its hit rate, cache write, and the total |
 | Cost | Billed amount under the configured unit prices, with the currency in the header |
 | Latency | First token, total time, throughput over the decode window, and end to end |

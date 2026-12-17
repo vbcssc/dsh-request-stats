@@ -430,6 +430,9 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
                             <div className={css.model}>
                               <span className={css.modelName}>{row.model}</span>
                               <span className={css.modelRoute}>{row.provider}</span>
+                              {row.responseModel === undefined
+                                ? null
+                                : <span className={css.modelRoute}>{t('model.upstream', { model: row.responseModel })}</span>}
                             </div>
                           </td>
                           <td><TokenCell record={row} t={t} /></td>

@@ -14,7 +14,7 @@
  * because a duration is only meaningful once the stream ends.
  */
 
-import type { GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, ReplayEnvelope, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { RequestRecord, RequestTokenCounts } from './types.ts'
 
 /**
@@ -42,6 +42,8 @@ export interface PendingRequest {
   usage?: TokenUsage
   /** Instant of the first non-empty delta, absent until one arrives. */
   firstTokenAt?: number
+  /** Model the provider reported for this call, absent until a finish chunk carries one. */
+  responseModel?: string
 }
 
 /**
@@ -58,6 +60,28 @@ export function startRequest(options: GenerateOptions, now: number): PendingRequ
     ...options.purpose === undefined ? {} : { purpose: options.purpose },
     startedAt: now,
   }
+}
+
+/**
+ * Read the model the provider reported for one call out of its replay state.
+ *
+ * The reported model rides in the adapter-private replay envelope, where pi-ai
+ * records it only when the upstream answered with a different id than the one
+ * asked for (an alias such as `auto` routed to a concrete model). The envelope
+ * is opaque to the harness, so its kind tag decides whether the field exists;
+ * any other shape reports no model rather than a guessed one.
+ * @param replayState - the finish chunk's adapter-private replay state.
+ * @returns the provider-reported model id, or undefined when none was reported.
+ */
+export function reportedModel(replayState: ReplayEnvelope | undefined): string | undefined {
+  if (replayState === undefined) return undefined
+  const response = replayState.response
+  if (typeof response !== 'object' || response === null) return undefined
+  const candidate = response as { kind?: unknown; responseModel?: unknown }
+  if (candidate.kind !== 'pi-ai') return undefined
+  return typeof candidate.responseModel === 'string' && candidate.responseModel !== ''
+    ? candidate.responseModel
+    : undefined
 }
 
 /**
@@ -164,6 +188,7 @@ export function completeRequest(
     time: pending.startedAt,
     provider: pending.provider,
     model: pending.model,
+    ...pending.responseModel === undefined ? {} : { responseModel: pending.responseModel },
     ...pending.sessionId === undefined ? {} : { sessionId: pending.sessionId },
     ...pending.purpose === undefined ? {} : { purpose: pending.purpose },
     ...tokens === undefined ? {} : { tokens },
@@ -202,6 +227,8 @@ export async function* measureRequest(
       pending.usage = chunk.usage
     } else if (chunk.type === 'finish') {
       finished = true
+      const responseModel = reportedModel(chunk.replayState)
+      if (responseModel !== undefined) pending.responseModel = responseModel
       settle(completeRequest(pending, now(), chunk))
     }
     yield chunk

@@ -6,8 +6,8 @@
  * meaningful rate and must therefore report none.
  */
 import { describe, expect, it } from 'vitest'
-import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
-import { completeRequest, measureRequest, startRequest, tokenCounts, usableUsage } from '../src/recorder.ts'
+import type { GenerateOptions, ReplayEnvelope, StreamChunk } from '@deepseek-ai/dsh-llm'
+import { completeRequest, measureRequest, reportedModel, startRequest, tokenCounts, usableUsage } from '../src/recorder.ts'
 import type { PendingRequest } from '../src/recorder.ts'
 import type { RequestRecord } from '../src/types.ts'
 
@@ -21,6 +21,19 @@ const OPTIONS: GenerateOptions = {
 
 /** A finish chunk reporting a normal stop. */
 const STOP: Extract<StreamChunk, { type: 'finish' }> = { type: 'finish', reason: { kind: 'stop' } }
+
+/** A pi-ai finish chunk's replay state naming a different upstream model. */
+const PI_AI_REPLAY: ReplayEnvelope = {
+  response: {
+    kind: 'pi-ai',
+    version: 2,
+    api: 'openai-completions',
+    provider: 'commandcode',
+    model: 'deepseek-v4.1-flash',
+    responseModel: 'deepseek-v4.1-flash-dedicated',
+  },
+  blocks: [],
+}
 
 /**
  * Build a pending measurement that started at a fixed instant.
@@ -244,5 +257,52 @@ describe('measureRequest', () => {
     const { records } = await drain([{ type: 'text-delta', text: 'half' }], [1_000, 1_500])
     expect(records).toHaveLength(1)
     expect(records[0]).toMatchObject({ outcome: 'error', errorCode: 'STREAM_TRUNCATED' })
+  })
+
+  it('records the model the provider reported alongside the requested one', async () => {
+    const { records } = await drain([
+      { type: 'text-delta', text: 'ok' },
+      { type: 'finish', reason: { kind: 'stop' }, replayState: PI_AI_REPLAY },
+    ], [1_000, 1_500])
+    expect(records[0]).toMatchObject({
+      model: 'deepseek-v4.1-flash',
+      responseModel: 'deepseek-v4.1-flash-dedicated',
+    })
+  })
+
+  it('omits the reported model when the provider echoed the requested id', async () => {
+    const { records } = await drain([STOP], [1_000, 1_500])
+    expect(records[0]).not.toHaveProperty('responseModel')
+  })
+
+  it('omits the reported model when the stream was truncated before a finish chunk', async () => {
+    const { records } = await drain([{ type: 'text-delta', text: 'half' }], [1_000, 1_500])
+    expect(records[0]).not.toHaveProperty('responseModel')
+  })
+})
+
+describe('reportedModel', () => {
+  it('reads the model a pi-ai response reported', () => {
+    expect(reportedModel(PI_AI_REPLAY)).toBe('deepseek-v4.1-flash-dedicated')
+  })
+
+  it('reports nothing when the response carried no different model', () => {
+    expect(reportedModel({
+      response: { kind: 'pi-ai', version: 2, model: 'deepseek-v4.1-flash' },
+    })).toBeUndefined()
+  })
+
+  it('reports nothing for a non-pi-ai adapter envelope', () => {
+    expect(reportedModel({
+      response: { kind: 'deepseek-messages', version: 1, model: 'deepseek-chat', responseModel: 'x' },
+    })).toBeUndefined()
+  })
+
+  it('reports nothing for an absent or malformed replay state', () => {
+    expect(reportedModel(undefined)).toBeUndefined()
+    expect(reportedModel({ response: null })).toBeUndefined()
+    expect(reportedModel({ response: 'text' })).toBeUndefined()
+    expect(reportedModel({ response: { kind: 'pi-ai', responseModel: '' } })).toBeUndefined()
+    expect(reportedModel({ response: { kind: 'pi-ai', responseModel: 5 } })).toBeUndefined()
   })
 })
