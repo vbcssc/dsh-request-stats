@@ -82,8 +82,8 @@ describe('range bounds', () => {
   })
 
   it('falls back to the default for an id no longer offered', () => {
-    expect(rangeBounds('quarter', now)).toEqual({})
-    expect(rangeBounds('', now)).toEqual({})
+    expect(rangeBounds('quarter', now)).toEqual(rangeBounds('today', now))
+    expect(rangeBounds('', now)).toEqual(rangeBounds('today', now))
   })
 })
 
@@ -94,8 +94,8 @@ describe('range ids', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('opens on the whole history, so the page does not hide data unasked', () => {
-    expect(DEFAULT_RANGE).toBe('all')
+  it('opens on today, the span a reader checks first', () => {
+    expect(DEFAULT_RANGE).toBe('today')
   })
 
   it('recognizes only the offered ids', () => {

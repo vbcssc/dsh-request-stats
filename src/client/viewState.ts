@@ -19,6 +19,15 @@ export const DEFAULT_PAGE_SIZE = 20
 /** Browser storage key holding the selection. */
 const STORAGE_KEY = 'dsh.request-stats.view'
 
+/**
+ * Version of the stored selection.
+ *
+ * A value written before the page had a default range holds the range that was
+ * current back then, not one the reader chose; bumping this number drops that
+ * range in favour of the new default while keeping the other fields.
+ */
+const STORAGE_VERSION = 1
+
 /** The selection the page restores and writes back. */
 export interface RequestStatsView {
   readonly range: RangeId
@@ -39,8 +48,8 @@ export const DEFAULT_VIEW: RequestStatsView = {
  * Turn one stored value into a selection the page can use.
  *
  * A value written by an older build may name a range or a page size this one
- * no longer offers; each field falls back on its own so one stale field does
- * not throw away the other three.
+ * no longer offers, or predate the current default range; each field falls back
+ * on its own so one stale field does not throw away the other three.
  * @param raw - the storage value, or null when nothing was stored yet.
  * @returns the selection, with unusable fields replaced by their defaults.
  */
@@ -50,8 +59,11 @@ export function parseRequestStatsView(raw: string | null): RequestStatsView {
   try { value = JSON.parse(raw) } catch { return DEFAULT_VIEW }
   if (typeof value !== 'object' || value === null) return DEFAULT_VIEW
   const stored = value as Record<string, unknown>
+  const currentVersion = stored['version'] === STORAGE_VERSION
   return {
-    range: typeof stored['range'] === 'string' && isRangeId(stored['range']) ? stored['range'] : DEFAULT_VIEW.range,
+    range: currentVersion && typeof stored['range'] === 'string' && isRangeId(stored['range'])
+      ? stored['range']
+      : DEFAULT_VIEW.range,
     provider: typeof stored['provider'] === 'string' ? stored['provider'] : DEFAULT_VIEW.provider,
     model: typeof stored['model'] === 'string' ? stored['model'] : DEFAULT_VIEW.model,
     pageSize: typeof stored['pageSize'] === 'number' && (PAGE_SIZES as readonly number[]).includes(stored['pageSize'])
@@ -81,7 +93,7 @@ export function readRequestStatsView(): RequestStatsView {
 export function writeRequestStatsView(view: RequestStatsView): void {
   if (typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(view))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, ...view }))
   } catch {
     // A full or disabled store costs the restore, not the page.
   }

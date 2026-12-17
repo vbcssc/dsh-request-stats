@@ -37,7 +37,7 @@ describe('parseRequestStatsView', () => {
   })
 
   it('restores a complete selection', () => {
-    const raw = JSON.stringify({ range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50 })
+    const raw = JSON.stringify({ version: 1, range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50 })
 
     expect(parseRequestStatsView(raw)).toEqual({
       range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50,
@@ -45,7 +45,7 @@ describe('parseRequestStatsView', () => {
   })
 
   it('falls back on an unknown range without dropping the other fields', () => {
-    const raw = JSON.stringify({ range: 'quarter', provider: 'hcnsec', model: 'glm-5.3', pageSize: 10 })
+    const raw = JSON.stringify({ version: 1, range: 'quarter', provider: 'hcnsec', model: 'glm-5.3', pageSize: 10 })
 
     expect(parseRequestStatsView(raw)).toEqual({
       range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 10,
@@ -53,16 +53,24 @@ describe('parseRequestStatsView', () => {
   })
 
   it('falls back on a page size the control does not offer', () => {
-    const raw = JSON.stringify({ range: 'today', provider: '', model: '', pageSize: 33 })
+    const raw = JSON.stringify({ version: 1, range: 'today', provider: '', model: '', pageSize: 33 })
 
     expect(parseRequestStatsView(raw).pageSize).toBe(DEFAULT_PAGE_SIZE)
     expect(PAGE_SIZES).toContain(parseRequestStatsView(raw).pageSize)
   })
 
   it('falls back on a non-string provider or model', () => {
-    const raw = JSON.stringify({ range: 'all', provider: 5, model: null, pageSize: 20 })
+    const raw = JSON.stringify({ version: 1, range: 'all', provider: 5, model: null, pageSize: 20 })
 
     expect(parseRequestStatsView(raw)).toEqual({ range: 'all', provider: '', model: '', pageSize: 20 })
+  })
+
+  it('drops a range stored by an older version instead of keeping the old default', () => {
+    const raw = JSON.stringify({ range: 'all', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50 })
+
+    expect(parseRequestStatsView(raw)).toEqual({
+      range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 50,
+    })
   })
 })
 

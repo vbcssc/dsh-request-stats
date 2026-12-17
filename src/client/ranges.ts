@@ -88,8 +88,8 @@ export const RANGE_OPTIONS: readonly RangeOption[] = [
   { id: 'thisMonth', bounds: now => ({ since: startOfMonth(now) }) },
 ]
 
-/** The range the page opens on, which is the whole retained history. */
-export const DEFAULT_RANGE: RangeId = 'all'
+/** The range the page opens on: the current day, the span a reader checks first. */
+export const DEFAULT_RANGE: RangeId = 'today'
 
 /**
  * Whether a value from the control names a range.

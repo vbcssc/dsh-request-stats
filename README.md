@@ -16,9 +16,9 @@ which requests the table lists.
 
 | Period | Lower bound |
 |---|---|
-| All | The whole retained history (default) |
+| All | The whole retained history |
 | Last hour / 24 hours / 7 days / 30 days | Measured back from the moment of the load |
-| Today / This week / This month | Local midnight, local Monday, or the first of the month |
+| Today / This week / This month | Local midnight, local Monday, or the first of the month (default: today) |
 | Yesterday | Local midnight yesterday up to, but not including, local midnight today |
 
 A rolling window is recomputed on every load, so it always ends at the moment the
