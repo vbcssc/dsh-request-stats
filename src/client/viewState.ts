@@ -7,7 +7,7 @@
  * selection is written to storage and restored on mount.
  */
 
-import { DEFAULT_RANGE, isRangeId } from './ranges.ts'
+import { DEFAULT_RANGE, isRangeId, parseLocalDateTime } from './ranges.ts'
 import type { RangeId } from './ranges.ts'
 
 /** Row counts the reader can choose between. */
@@ -34,6 +34,10 @@ export interface RequestStatsView {
   readonly provider: string
   readonly model: string
   readonly pageSize: number
+  /** Custom-range start as a `datetime-local` value; empty means no lower bound. */
+  readonly customFrom: string
+  /** Custom-range end as a `datetime-local` value; empty means no upper bound. */
+  readonly customTo: string
 }
 
 /** Selection before the reader has touched anything. */
@@ -42,6 +46,22 @@ export const DEFAULT_VIEW: RequestStatsView = {
   provider: '',
   model: '',
   pageSize: DEFAULT_PAGE_SIZE,
+  customFrom: '',
+  customTo: '',
+}
+
+/**
+ * Keep one stored custom bound only when it still names a real local instant.
+ *
+ * A damaged or older value would otherwise reopen the page on a format error
+ * the reader never typed; an absent or malformed field falls back to an open
+ * bound instead.
+ * @param value - raw stored field.
+ * @returns the value when empty or valid, otherwise the empty string.
+ */
+function storedDateTime(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  return value === '' || parseLocalDateTime(value) !== undefined ? value : ''
 }
 
 /**
@@ -49,7 +69,7 @@ export const DEFAULT_VIEW: RequestStatsView = {
  *
  * A value written by an older build may name a range or a page size this one
  * no longer offers, or predate the current default range; each field falls back
- * on its own so one stale field does not throw away the other three.
+ * on its own so one stale field does not throw away the others.
  * @param raw - the storage value, or null when nothing was stored yet.
  * @returns the selection, with unusable fields replaced by their defaults.
  */
@@ -69,6 +89,8 @@ export function parseRequestStatsView(raw: string | null): RequestStatsView {
     pageSize: typeof stored['pageSize'] === 'number' && (PAGE_SIZES as readonly number[]).includes(stored['pageSize'])
       ? stored['pageSize']
       : DEFAULT_VIEW.pageSize,
+    customFrom: storedDateTime(stored['customFrom']),
+    customTo: storedDateTime(stored['customTo']),
   }
 }
 

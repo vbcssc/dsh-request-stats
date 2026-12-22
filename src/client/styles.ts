@@ -11,6 +11,9 @@ export const css = {
   page: 'dsh-rs-page',
   head: 'dsh-rs-head',
   rangeControl: 'dsh-rs-range-control',
+  rangeSelect: 'dsh-rs-range-select',
+  rangeCustom: 'dsh-rs-range-custom',
+  rangeInput: 'dsh-rs-range-input',
   description: 'dsh-rs-description',
   toolbar: 'dsh-rs-toolbar',
   toolbarSpacer: 'dsh-rs-toolbar-spacer',
@@ -104,9 +107,25 @@ export function stylesheet(): string {
 }
 .${css.rangeControl} {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
   flex: none;
+  max-width: 100%;
+}
+.${css.rangeSelect} {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.${css.rangeCustom} {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  max-width: 100%;
 }
 .${css.description} {
   margin: 0;
@@ -138,7 +157,28 @@ export function stylesheet(): string {
 .${css.select} option {
   background: var(--dsw-alias-bg-layer-2, #ffffff);
   color: var(--dsw-alias-label-primary, #1a1a1a);
-}.${css.stats} {
+}
+.${css.rangeInput} {
+  max-width: 210px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+  border-radius: var(--dsw-radius-sm, 6px);
+  /* The native picker popup follows the page's colour scheme; this field keeps
+     the same explicit white surface as the select so both popups match the
+     theme's text colour instead of inheriting white on white. */
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  color: var(--dsw-alias-label-primary, #1a1a1a);
+  color-scheme: light;
+  font: inherit;
+  font-size: var(--dsh-content-font-size-secondary, 12px);
+  font-variant-numeric: tabular-nums;
+}
+.${css.rangeInput}:focus {
+  outline: none;
+  border-color: var(--dsw-alias-brand-primary, #4c8bf5);
+}
+.${css.stats} {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;

@@ -10,7 +10,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_RANGE, RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds, startOfDay, startOfMonth, startOfWeek,
+  DEFAULT_RANGE, RANGE_OPTIONS, customRangeBounds, isRangeId, parseLocalDateTime, periodIgnored, rangeBounds,
+  startOfDay, startOfMonth, startOfWeek,
 } from '../src/client/ranges.ts'
 
 const HOUR = 3_600_000
@@ -101,7 +102,54 @@ describe('range ids', () => {
   it('recognizes only the offered ids', () => {
     expect(isRangeId('today')).toBe(true)
     expect(isRangeId('yesterday')).toBe(true)
+    expect(isRangeId('custom')).toBe(true)
     expect(isRangeId('quarter')).toBe(false)
+  })
+})
+
+describe('custom range', () => {
+  it('leaves both sides open when neither input is filled', () => {
+    expect(customRangeBounds({ from: '', to: '' })).toEqual({ kind: 'bounds', bounds: {} })
+  })
+
+  it('leaves the unfilled side open', () => {
+    const expected = new Date(2026, 11, 22, 15, 0, 0).getTime()
+
+    expect(customRangeBounds({ from: '2026-12-22T15:00', to: '' }))
+      .toEqual({ kind: 'bounds', bounds: { since: expected } })
+    expect(customRangeBounds({ from: '', to: '2026-12-22T18:30' }))
+      .toEqual({ kind: 'bounds', bounds: { until: new Date(2026, 11, 22, 18, 30, 0).getTime() } })
+  })
+
+  it('reads both inputs as local wall-clock instants', () => {
+    expect(customRangeBounds({ from: '2026-12-22T15:00', to: '2026-12-22T18:30' })).toEqual({
+      kind: 'bounds',
+      bounds: {
+        since: new Date(2026, 11, 22, 15, 0, 0).getTime(),
+        until: new Date(2026, 11, 22, 18, 30, 0).getTime(),
+      },
+    })
+  })
+
+  it('accepts seconds when an input carries them', () => {
+    expect(parseLocalDateTime('2026-12-22T15:00:42')).toBe(new Date(2026, 11, 22, 15, 0, 42).getTime())
+  })
+
+  it('rejects a malformed or impossible date as a format problem', () => {
+    expect(customRangeBounds({ from: '2026-02-30T10:00', to: '' }))
+      .toEqual({ kind: 'invalid', problem: 'format' })
+    expect(customRangeBounds({ from: '2026-12-22', to: '' }))
+      .toEqual({ kind: 'invalid', problem: 'format' })
+    expect(customRangeBounds({ from: '', to: 'not-a-date' }))
+      .toEqual({ kind: 'invalid', problem: 'format' })
+    expect(parseLocalDateTime('2026-12-22T25:00')).toBeUndefined()
+  })
+
+  it('rejects an end that is not later than its start', () => {
+    const from = '2026-12-22T15:00'
+
+    expect(customRangeBounds({ from, to: from })).toEqual({ kind: 'invalid', problem: 'order' })
+    expect(customRangeBounds({ from, to: '2026-12-22T14:59' })).toEqual({ kind: 'invalid', problem: 'order' })
   })
 })
 

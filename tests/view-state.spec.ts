@@ -40,7 +40,40 @@ describe('parseRequestStatsView', () => {
     const raw = JSON.stringify({ version: 1, range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50 })
 
     expect(parseRequestStatsView(raw)).toEqual({
-      range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50,
+      range: 'yesterday', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50, customFrom: '', customTo: '',
+    })
+  })
+
+  it('restores custom range bounds', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      range: 'custom',
+      provider: 'commandcode',
+      model: 'deepseek-v4.1-flash',
+      pageSize: 20,
+      customFrom: '2026-12-22T15:00',
+      customTo: '2026-12-22T18:30',
+    })
+
+    expect(parseRequestStatsView(raw)).toEqual({
+      range: 'custom', provider: 'commandcode', model: 'deepseek-v4.1-flash', pageSize: 20,
+      customFrom: '2026-12-22T15:00', customTo: '2026-12-22T18:30',
+    })
+  })
+
+  it('drops a custom bound that is not a real local instant without dropping the range', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      range: 'custom',
+      provider: '',
+      model: '',
+      pageSize: 20,
+      customFrom: '2026-02-30T10:00',
+      customTo: 5,
+    })
+
+    expect(parseRequestStatsView(raw)).toEqual({
+      range: 'custom', provider: '', model: '', pageSize: 20, customFrom: '', customTo: '',
     })
   })
 
@@ -48,7 +81,7 @@ describe('parseRequestStatsView', () => {
     const raw = JSON.stringify({ version: 1, range: 'quarter', provider: 'hcnsec', model: 'glm-5.3', pageSize: 10 })
 
     expect(parseRequestStatsView(raw)).toEqual({
-      range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 10,
+      range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 10, customFrom: '', customTo: '',
     })
   })
 
@@ -62,14 +95,16 @@ describe('parseRequestStatsView', () => {
   it('falls back on a non-string provider or model', () => {
     const raw = JSON.stringify({ version: 1, range: 'all', provider: 5, model: null, pageSize: 20 })
 
-    expect(parseRequestStatsView(raw)).toEqual({ range: 'all', provider: '', model: '', pageSize: 20 })
+    expect(parseRequestStatsView(raw)).toEqual({
+      range: 'all', provider: '', model: '', pageSize: 20, customFrom: '', customTo: '',
+    })
   })
 
   it('drops a range stored by an older version instead of keeping the old default', () => {
     const raw = JSON.stringify({ range: 'all', provider: 'hcnsec', model: 'glm-5.3', pageSize: 50 })
 
     expect(parseRequestStatsView(raw)).toEqual({
-      range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 50,
+      range: DEFAULT_VIEW.range, provider: 'hcnsec', model: 'glm-5.3', pageSize: 50, customFrom: '', customTo: '',
     })
   })
 })
@@ -77,7 +112,14 @@ describe('parseRequestStatsView', () => {
 describe('storage round trip', () => {
   it('reads back what was written', () => {
     vi.stubGlobal('localStorage', fakeStorage())
-    const view = { range: 'week' as const, provider: 'commandcode', model: 'deepseek-v4.1-flash', pageSize: 10 }
+    const view = {
+      range: 'custom' as const,
+      provider: 'commandcode',
+      model: 'deepseek-v4.1-flash',
+      pageSize: 10,
+      customFrom: '2026-12-22T15:00',
+      customTo: '2026-12-22T18:30',
+    }
 
     writeRequestStatsView(view)
 

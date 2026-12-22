@@ -14,17 +14,21 @@ Four cards above the table: requests, total tokens, cache hit rate, and total
 cost. The **period** control at the top right decides which span they count, and
 which requests the table lists.
 
-| Period | Lower bound |
+| Period | Bounds |
 |---|---|
 | All | The whole retained history |
 | Last hour / 24 hours / 7 days / 30 days | Measured back from the moment of the load |
 | Today / This week / This month | Local midnight, local Monday, or the first of the month (default: today) |
 | Yesterday | Local midnight yesterday up to, but not including, local midnight today |
+| Custom | Hand-entered start and end date-times in the browser's timezone; either side may be empty, the start is inclusive and the end is exclusive |
 
 A rolling window is recomputed on every load, so it always ends at the moment the
 figures were fetched rather than at the moment the reader picked it. Calendar
 periods cut their boundary in the browser's timezone; the Host does not guess
-where the reader is.
+where the reader is. The custom period adds two `datetime-local` inputs: an empty
+side imposes no bound on that side, so leaving both empty equals "All", and an
+end that is not later than the start is reported in place rather than requesting
+an empty span.
 
 One row per settled request, newest first:
 

@@ -15,8 +15,8 @@ import type {
   RequestCurrency, RequestRecord, RequestStatsListing, RequestStatsRow, RequestStatsTotals,
 } from '../types.ts'
 import { fetchListing } from './request.ts'
-import { RANGE_OPTIONS, isRangeId, periodIgnored, rangeBounds } from './ranges.ts'
-import type { RangeId } from './ranges.ts'
+import { RANGE_OPTIONS, customRangeBounds, isRangeId, periodIgnored, rangeBounds } from './ranges.ts'
+import type { CustomRangeProblem, CustomRangeResolution, RangeId } from './ranges.ts'
 import type { RequestStatsKey } from './locales.ts'
 import { PAGE_SIZES, readRequestStatsView, writeRequestStatsView } from './viewState.ts'
 import { cacheHitRate, formatClock, formatCost, formatDate, formatDuration, formatTokenCount, formatTokens, formatThroughput } from './format.ts'
@@ -33,6 +33,7 @@ const RANGE_LABELS: Readonly<Record<RangeId, RequestStatsKey>> = {
   yesterday: 'range.yesterday',
   thisWeek: 'range.thisWeek',
   thisMonth: 'range.thisMonth',
+  custom: 'range.custom',
 }
 
 /** Relaxed poll interval while the page is open, in milliseconds. */
@@ -61,6 +62,7 @@ type LoadState =
     readonly rangeIgnored: boolean
   }
   | { readonly kind: 'failed'; readonly message: string }
+  | { readonly kind: 'invalid-range'; readonly problem: CustomRangeProblem }
 
 /**
  * Render one row's token column: the three input buckets and the output count.
@@ -243,6 +245,8 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   const [provider, setProvider] = useState(initialView.provider)
   const [model, setModel] = useState(initialView.model)
   const [range, setRange] = useState<RangeId>(initialView.range)
+  const [customFrom, setCustomFrom] = useState(initialView.customFrom)
+  const [customTo, setCustomTo] = useState(initialView.customTo)
   const sequence = useRef(0)
   // A filter or page-size edit changes which rows a page offset addresses, so
   // the old offset can point past the end. Returning to the first page on the
@@ -259,7 +263,14 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
     // Resolved per load rather than once per choice: a rolling window has to keep
     // ending at the moment the figures were fetched, or it would freeze at the
     // instant the reader picked it.
-    const bounds = rangeBounds(range, new Date())
+    const resolved: CustomRangeResolution = range === 'custom'
+      ? customRangeBounds({ from: customFrom, to: customTo })
+      : { kind: 'bounds', bounds: rangeBounds(range, new Date()) }
+    if (resolved.kind === 'invalid') {
+      setState({ kind: 'invalid-range', problem: resolved.problem })
+      return
+    }
+    const bounds = resolved.bounds
     try {
       const listing = await fetchListing({
         limit: pageSize,
@@ -275,7 +286,7 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
       if (generation !== sequence.current) return
       setState({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
     }
-  }, [pageSize, provider, model, range])
+  }, [pageSize, provider, model, range, customFrom, customTo])
 
   useEffect(() => {
     void load(offset)
@@ -287,8 +298,8 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
   }, [load, offset])
 
   useEffect(() => {
-    writeRequestStatsView({ range, provider, model, pageSize })
-  }, [range, provider, model, pageSize])
+    writeRequestStatsView({ range, provider, model, pageSize, customFrom, customTo })
+  }, [range, provider, model, pageSize, customFrom, customTo])
 
   const listing = state.kind === 'ready' ? state.listing : undefined
   // No currency before the first listing arrives; the header states that rather
@@ -319,21 +330,55 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
         <p className={css.description}>{t('description')}</p>
         {/* Above the figures rather than beside the table: the range decides what
             every card below it counts, so it has to be read before them. */}
-        <label className={css.rangeControl}>
-          <span className={css.filterLabel}>{t('filter.range')}</span>
-          <select
-            className={css.select}
-            value={range}
-            onChange={(event) => {
-              const next = event.target.value
-              if (isRangeId(next)) applyView(() => { setRange(next) })
-            }}
-          >
-            {RANGE_OPTIONS.map(option => (
-              <option key={option.id} value={option.id}>{t(RANGE_LABELS[option.id])}</option>
-            ))}
-          </select>
-        </label>
+        <div className={css.rangeControl}>
+          <label className={css.rangeSelect}>
+            <span className={css.filterLabel}>{t('filter.range')}</span>
+            <select
+              className={css.select}
+              value={range}
+              onChange={(event) => {
+                const next = event.target.value
+                if (isRangeId(next)) applyView(() => { setRange(next) })
+              }}
+            >
+              {RANGE_OPTIONS.map(option => (
+                <option key={option.id} value={option.id}>{t(RANGE_LABELS[option.id])}</option>
+              ))}
+            </select>
+          </label>
+          {range === 'custom'
+            ? (
+              <div className={css.rangeCustom} title={t('range.customHint')}>
+                <label className={css.filter}>
+                  <span className={css.filterLabel}>{t('filter.rangeFrom')}</span>
+                  <input
+                    type="datetime-local"
+                    className={css.rangeInput}
+                    step={60}
+                    value={customFrom}
+                    onChange={(event) => {
+                      const next = event.target.value
+                      applyView(() => { setCustomFrom(next) })
+                    }}
+                  />
+                </label>
+                <label className={css.filter}>
+                  <span className={css.filterLabel}>{t('filter.rangeTo')}</span>
+                  <input
+                    type="datetime-local"
+                    className={css.rangeInput}
+                    step={60}
+                    value={customTo}
+                    onChange={(event) => {
+                      const next = event.target.value
+                      applyView(() => { setCustomTo(next) })
+                    }}
+                  />
+                </label>
+              </div>
+            )
+            : null}
+        </div>
       </header>
 
       {state.kind === 'loading' ? <p className={css.empty}>{t('loading')}</p> : null}
@@ -348,6 +393,13 @@ export function RequestStatsPage({ t }: RequestStatsProps): ReactNode {
         )
         : null}
 
+      {state.kind === 'invalid-range'
+        ? (
+          <p className={css.warn}>
+            {t(state.problem === 'order' ? 'range.customOrder' : 'range.customFormat')}
+          </p>
+        )
+        : null}
       {state.kind === 'ready' && state.rangeIgnored ? <p className={css.warn}>{t('range.hostStale')}</p> : null}
       {listing !== undefined
         ? (
